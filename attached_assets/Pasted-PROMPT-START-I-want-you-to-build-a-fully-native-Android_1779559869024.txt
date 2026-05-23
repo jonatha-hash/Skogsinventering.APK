@@ -1,0 +1,107 @@
+PROMPT START
+
+I want you to build a fully native Android app (Kotlin) from scratch based on the functionality of this web app:
+
+https://plant-inventering--jonathanalbinss.replit.app/
+
+Important requirements:
+
+Do NOT use WebView.  
+Build a completely new native Android application that replicates all features and workflows of the web app.
+
+The app must be fully offline-capable.
+
+All data must be stored locally using Room (SQLite).
+
+No backend, no API calls, no internet dependency.
+
+Recreate all functionality from the web app, including:
+
+Creating and managing regeneration inventory objects
+
+Adding sample plots
+
+Adding tree species, height, damage, and other attributes
+
+Calculating plants per hectare, damaged per hectare, mean, standard deviation, and 95% confidence interval
+
+Listing, editing, and deleting objects, plots, and tree entries
+
+Displaying summary statistics
+
+Handling comments and metadata
+
+Add full PDF export functionality:
+
+The user must be able to export a complete PDF report for any inventory object.
+
+The PDF must include:
+
+Object metadata (name, hectares, comments)
+
+All sample plots with their tree entries
+
+Summary statistics
+
+Calculations (mean, SD, CI, plants/ha, damaged/ha)
+
+Use Android’s native PDF generation (PdfDocument or Jetpack PDF APIs).
+
+The PDF must be saved locally and shareable via Android’s share sheet.
+
+Modern Android architecture:
+
+MVVM
+
+Jetpack Compose UI
+
+Room database
+
+ViewModel + StateFlow
+
+Repository pattern
+
+Material 3 design
+
+Navigation component for Compose
+
+App name:  
+PlantInventering
+
+What you must generate:
+
+A complete Android project with correct Gradle structure
+
+All Kotlin source files
+
+All Room entities, DAOs, and database
+
+All ViewModels
+
+All Compose screens
+
+Navigation graph
+
+All business logic for calculations
+
+Full PDF export implementation
+
+A working build.gradle configuration
+
+A downloadable APK when finished
+
+After generating the project:
+
+Show the full folder structure
+
+Show all important Kotlin files
+
+Explain how the offline data model works
+
+Explain how the PDF export works
+
+Build the APK and make it available for download
+
+This app must be installable directly on an Android phone without any extra steps.
+
+PROMPT END
