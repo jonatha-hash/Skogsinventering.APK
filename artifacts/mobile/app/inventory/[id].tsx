@@ -28,6 +28,8 @@ interface PlotFormState {
   note: string;
 }
 
+type ColorsType = ReturnType<typeof useColors>;
+
 export default function InventoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
@@ -40,7 +42,6 @@ export default function InventoryDetailScreen() {
     getPlotsForInventory,
     getAllEntriesForInventory,
     addPlot,
-    updatePlot,
     deletePlot,
     copyLastPlot,
   } = useInventory();
@@ -157,7 +158,6 @@ export default function InventoryDetailScreen() {
         scrollEnabled={true}
         ListHeaderComponent={
           <View>
-            {/* Summary card */}
             <View style={[styles.summaryCard, { backgroundColor: colors.primary }]}>
               <View style={styles.summaryRow}>
                 <View style={styles.summaryItem}>
@@ -179,7 +179,6 @@ export default function InventoryDetailScreen() {
               </View>
             </View>
 
-            {/* Note area */}
             <TouchableOpacity
               style={[styles.noteArea, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={startNoteEdit}
@@ -205,42 +204,17 @@ export default function InventoryDetailScreen() {
               ) : (
                 <View style={styles.noteRow}>
                   <Feather name="file-text" size={14} color={inventory.note ? colors.primary : colors.mutedForeground} />
-                  <Text
-                    style={[
-                      styles.noteText,
-                      { color: inventory.note ? colors.foreground : colors.mutedForeground },
-                    ]}
-                  >
+                  <Text style={[styles.noteText, { color: inventory.note ? colors.foreground : colors.mutedForeground }]}>
                     {inventory.note || "Klicka för att lägga till anteckning"}
                   </Text>
                 </View>
               )}
             </TouchableOpacity>
 
-            {/* Action buttons */}
             <View style={styles.actionsRow}>
-              <ActionButton
-                icon="copy"
-                label="Kopiera senaste"
-                onPress={handleCopyLast}
-                colors={colors}
-                variant="secondary"
-              />
-              <ActionButton
-                icon="plus-circle"
-                label="Ny Yta"
-                onPress={openNyYta}
-                colors={colors}
-                variant="primary"
-              />
-              <ActionButton
-                icon={exporting ? "loader" : "share"}
-                label="Exportera PDF"
-                onPress={handleExport}
-                colors={colors}
-                variant="secondary"
-                loading={exporting}
-              />
+              <ActionButton icon="copy" label="Kopiera senaste" onPress={handleCopyLast} colors={colors} variant="secondary" />
+              <ActionButton icon="plus-circle" label="Ny Yta" onPress={openNyYta} colors={colors} variant="primary" />
+              <ActionButton icon={exporting ? "loader" : "share"} label="Exportera PDF" onPress={handleExport} colors={colors} variant="secondary" loading={exporting} />
             </View>
 
             {plots.length > 0 && (
@@ -251,13 +225,12 @@ export default function InventoryDetailScreen() {
               >
                 <Feather name="bar-chart-2" size={16} color={colors.primary} />
                 <Text style={[styles.statsBtnText, { color: colors.primary }]}>
-                  Visa Statistik  {fmtInt(stats.meanPlantsPerHa)} ±{fmtInt(stats.ci95)} /ha
+                  {"Visa Statistik  "}{fmtInt(stats.meanPlantsPerHa)} ±{fmtInt(stats.ci95)} /ha
                 </Text>
                 <Feather name="chevron-right" size={16} color={colors.primary} />
               </TouchableOpacity>
             )}
 
-            {/* Plots header */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
                 Provytor ({plots.length})
@@ -272,7 +245,6 @@ export default function InventoryDetailScreen() {
           const deadCount = entries.reduce((s, e) => s + e.dead, 0);
           const areaM2 = plotAreaM2(plot.radiusM);
           const species = [...new Set(entries.map((e) => e.species))];
-
           return (
             <TouchableOpacity
               style={[styles.plotCard, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -285,7 +257,7 @@ export default function InventoryDetailScreen() {
                 </View>
                 <View style={styles.plotInfo}>
                   <Text style={[styles.plotTitle, { color: colors.foreground }]}>
-                    Provyta {plot.number}  ·  r={fmt(plot.radiusM, 2)}m  ·  {fmt(areaM2, 1)} m²
+                    {"Provyta "}{plot.number}{"  ·  r="}{fmt(plot.radiusM, 2)}{"m  ·  "}{fmt(areaM2, 1)}{" m²"}
                   </Text>
                   <View style={styles.plotBadges}>
                     <View style={[styles.badge, { backgroundColor: colors.secondary }]}>
@@ -325,7 +297,6 @@ export default function InventoryDetailScreen() {
         }
       />
 
-      {/* Create Plot Modal */}
       <Modal visible={showPlotModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowPlotModal(false)}>
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
@@ -350,10 +321,9 @@ export default function InventoryDetailScreen() {
             />
             {plotForm.radiusM ? (
               <Text style={[styles.areaPreview, { color: colors.mutedForeground }]}>
-                Yta: {fmt(plotAreaM2(parseFloat(plotForm.radiusM) || 0), 1)} m²
+                {"Yta: "}{fmt(plotAreaM2(parseFloat(plotForm.radiusM) || 0), 1)}{" m²"}
               </Text>
             ) : null}
-
             <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Anteckning yta</Text>
             <TextInput
               style={[styles.input, styles.textarea, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
@@ -373,29 +343,16 @@ export default function InventoryDetailScreen() {
 }
 
 function ActionButton({
-  icon,
-  label,
-  onPress,
-  colors,
-  variant,
-  loading,
+  icon, label, onPress, colors, variant, loading,
 }: {
-  icon: string;
-  label: string;
-  onPress: () => void;
-  colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
-  variant: "primary" | "secondary";
-  loading?: boolean;
+  icon: string; label: string; onPress: () => void;
+  colors: ColorsType; variant: "primary" | "secondary"; loading?: boolean;
 }) {
   const bg = variant === "primary" ? colors.primary : colors.card;
   const fg = variant === "primary" ? "#fff" : colors.foreground;
   const border = variant === "primary" ? colors.primary : colors.border;
   return (
-    <TouchableOpacity
-      style={[styles.actionBtn, { backgroundColor: bg, borderColor: border }]}
-      onPress={onPress}
-      activeOpacity={0.8}
-    >
+    <TouchableOpacity style={[styles.actionBtn, { backgroundColor: bg, borderColor: border }]} onPress={onPress} activeOpacity={0.8}>
       {loading ? (
         <ActivityIndicator size="small" color={fg} />
       ) : (
@@ -406,75 +363,31 @@ function ActionButton({
   );
 }
 
-function fmtInt(v: number) {
-  return Math.round(v).toString();
-}
+function fmtInt(v: number) { return Math.round(v).toString(); }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  summaryCard: {
-    margin: 16,
-    marginBottom: 12,
-    borderRadius: 14,
-    padding: 16,
-  },
+  summaryCard: { margin: 16, marginBottom: 12, borderRadius: 14, padding: 16 },
   summaryRow: { flexDirection: "row", justifyContent: "space-around" },
   summaryItem: { alignItems: "center" },
   summaryLabel: { fontSize: 11, color: "rgba(255,255,255,0.7)", fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5 },
   summaryValue: { fontSize: 22, color: "#fff", fontFamily: "Inter_700Bold", marginTop: 3 },
   summaryDivider: { width: 1, backgroundColor: "rgba(255,255,255,0.2)" },
-  noteArea: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    minHeight: 44,
-  },
+  noteArea: { marginHorizontal: 16, marginBottom: 12, borderRadius: 10, padding: 12, borderWidth: 1, minHeight: 44 },
   noteRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   noteText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   noteEditRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   noteInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20, minHeight: 44 },
   noteSaveBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", marginTop: 2 },
   actionsRow: { flexDirection: "row", paddingHorizontal: 16, gap: 8, marginBottom: 10 },
-  actionBtn: {
-    flex: 1,
-    flexDirection: "column",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
+  actionBtn: { flex: 1, flexDirection: "column", alignItems: "center", gap: 4, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10, borderWidth: 1 },
   actionBtnText: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center" },
-  statsBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginHorizontal: 16,
-    marginBottom: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
+  statsBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: 16, marginBottom: 14, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 10, borderWidth: 1 },
   statsBtnText: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold", marginHorizontal: 8 },
   sectionHeader: { paddingHorizontal: 16, paddingBottom: 8 },
   sectionTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
-  plotCard: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    shadowColor: "#000",
-    shadowOpacity: 0.03,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 4,
-    elevation: 1,
-  },
+  plotCard: { marginHorizontal: 16, marginBottom: 8, borderRadius: 12, padding: 14, borderWidth: 1, shadowColor: "#000", shadowOpacity: 0.03, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4, elevation: 1 },
   plotCardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   plotNumber: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   plotNumberText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
@@ -488,14 +401,7 @@ const styles = StyleSheet.create({
   plotsEmpty: { alignItems: "center", padding: 40, gap: 10 },
   plotsEmptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
   modal: { flex: 1 },
-  modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-    paddingTop: 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
+  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, paddingTop: 20, borderBottomWidth: StyleSheet.hairlineWidth },
   modalTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
   modalCancel: { fontSize: 16, fontFamily: "Inter_400Regular" },
   modalSave: { fontSize: 16, fontFamily: "Inter_600SemiBold" },

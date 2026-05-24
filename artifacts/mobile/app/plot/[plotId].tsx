@@ -89,27 +89,30 @@ function SpeciesPicker({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableOpacity style={pickerStyles.overlay} onPress={onClose} activeOpacity={1} />
-      <View style={[pickerStyles.sheet, { backgroundColor: colors.card, paddingBottom: insets.bottom + 16 }]}>
-        <View style={[pickerStyles.handle, { backgroundColor: colors.border }]} />
-        <Text style={[pickerStyles.title, { color: colors.foreground }]}>Välj Trädart</Text>
-        {SPECIES_LIST.map((s) => (
-          <TouchableOpacity
-            key={s}
-            style={[pickerStyles.option, { borderBottomColor: colors.border }]}
-            onPress={() => { onSelect(s); onClose(); }}
-          >
-            <Text style={[pickerStyles.optionText, { color: colors.foreground }]}>{s}</Text>
-            {selected === s && <Feather name="check" size={18} color={colors.primary} />}
-          </TouchableOpacity>
-        ))}
+      <View style={pickerStyles.container}>
+        <TouchableOpacity style={pickerStyles.overlay} onPress={onClose} activeOpacity={1} />
+        <View style={[pickerStyles.sheet, { backgroundColor: colors.card, paddingBottom: insets.bottom + 16 }]}>
+          <View style={[pickerStyles.handle, { backgroundColor: colors.border }]} />
+          <Text style={[pickerStyles.title, { color: colors.foreground }]}>Välj Trädart</Text>
+          {SPECIES_LIST.map((s) => (
+            <TouchableOpacity
+              key={s}
+              style={[pickerStyles.option, { borderBottomColor: colors.border }]}
+              onPress={() => { onSelect(s); onClose(); }}
+            >
+              <Text style={[pickerStyles.optionText, { color: colors.foreground }]}>{s}</Text>
+              {selected === s && <Feather name="check" size={18} color={colors.primary} />}
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
     </Modal>
   );
 }
 
 const pickerStyles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.3)" },
+  container: { flex: 1, justifyContent: "flex-end" },
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.3)" },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingTop: 12 },
   handle: { width: 36, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 16 },
   title: { fontSize: 17, fontFamily: "Inter_600SemiBold", marginBottom: 8, paddingHorizontal: 4 },
