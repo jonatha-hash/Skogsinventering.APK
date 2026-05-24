@@ -1,0 +1,252 @@
+PROMPT START
+
+Build a complete, production‑quality native Android application in Kotlin named PlantInventering that exactly reproduces the UI, navigation, data model, calculations, and PDF export shown in the provided screenshots. Do NOT use WebView. The app must be fully offline and installable as an APK without extra steps.
+
+High level requirements
+
+Platform: Android only (no KMP, no Flutter).
+
+Language: Kotlin.
+
+Architecture: MVVM with Repository pattern.
+
+UI: Jetpack Compose + Material 3.
+
+State: ViewModel + StateFlow.
+
+Persistence: Room (SQLite).
+
+Navigation: Compose Navigation.
+
+Build: Gradle (Kotlin DSL acceptable). Provide a working build.gradle and settings.gradle so the project builds on Replit and locally.
+
+Output: Build and provide a downloadable APK.
+
+Screens and exact behavior to implement
+
+Main List Screen Dina Hyggen
+
+Title: Skogsinventering; section header Dina Hyggen.
+
+Show a vertical list of objects (hyggen). Each list item shows: name, area in ha (e.g., 5.5 ha), Mål: X ytor (target sample plots), a location icon, a delete (trash) icon, and a chevron to open the object.
+
+Top right: green + Nytt button to open the Create Object screen.
+
+Deleting an object shows a confirmation dialog.
+
+Create Object Screen Skapa nytt hygge
+
+Fields: Namn / Traktdirektiv (text), Areal (ha) (decimal), Mål provytor (integer), Standardradie (m) (decimal, default 3.99), Anteckning objekt (multiline text).
+
+Placeholders as in screenshots (e.g., T.ex. Kallebo 1:4, T.ex. svår terräng).
+
+Buttons: Avbryt and Skapa. Skapa validates inputs and saves object to Room. After create, return to main list and show new object.
+
+Object Detail Screen (Object View)
+
+Header shows object name and summary: Areal X ha, Provytor Y/Z (measured/target).
+
+Show object note area with Klicka för att lägga till anteckning editable inline. Save note to object.
+
+Buttons: Kopiera senaste, Ny Yta, Exportera till PDF.
+
+Kopiera senaste duplicates the most recent sample plot (including tree entries) as a new plot (increment number).
+
+Ny Yta opens Create Sample Plot screen.
+
+Exportera till PDF generates the PDF report described below and opens Android share sheet to share/save the file. Save PDF to app external files directory and return the file URI.
+
+Create Sample Plot Screen Skapa ny Provyta
+
+Fields: Cirkelradie (m) default 3.99 but editable; Anteckning yta optional.
+
+Buttons: Avbryt and Skapa & Starta. Skapa & Starta creates the plot and opens the Plot Detail screen to register trees.
+
+Plot Detail Screen Provyta
+
+Show plot header: Nr X, r=3.99m, computed Yta in m² (use circle area formula).
+
+Show quick summary: total trees, damaged count, dead count.
+
+Buttons: Kopiera senaste (copy last tree entries into new plot), Ny Yta (back to create), Exportera till PDF (object-level export only; per earlier instruction do not create per-plot PDF).
+
+Provide a form to add tree entries:
+
+Trädart dropdown with species list: Tall, Gran, Björk, Ek, Fågelbär, Asp, Al, Lärk, Bok.
+
+Antal (integer) with +/− controls.
+
+Skadade (integer) with +/− controls.
+
+Döda (integer) with +/− controls.
+
+Anteckning yta optional text.
+
+Spara träd button adds entry to Room and updates plot summary.
+
+Show list Registrerade Träd with species and counts and damaged indicator exactly like screenshot. Allow editing and deleting each tree entry.
+
+Statistics Screen Statistik
+
+Important: statistics are for the entire object (beståndet), not per plot. Implement a single statistics screen per object.
+
+Show top summary: Totalt/ha: {value} ± {CI} (95% CI), Skadade/ha: {value} ({percent}% av beståndet), Döda plantor/ha: {value} ({total dead}). Show Beståndshälsa as percent healthy (green).
+
+Show chart Fördelning per Trädart (St/ha) with stacked bars for Friska, Skadade, Döda per species. Use a simple Compose chart library or custom Canvas drawing.
+
+Show per-species table with Art, Totalt, St/ha, Skad/ha, Döda/ha, Medelyta.
+
+Show technical data: Total areal, Inlagda provytor, Medeltal/provyta, Standardavvikelse (s), Totalt döda plantor.
+
+All numbers must match the formulas below and be rounded as in screenshots.
+
+Data model and Room schema
+
+Entities:
+
+ObjectEntity (id, name, areaHa: Double, targetPlots: Int, standardRadiusM: Double, note: String, createdAt)
+
+PlotEntity (id, objectId FK, number: Int, radiusM: Double, note: String, createdAt)
+
+TreeEntryEntity (id, plotId FK, species: String, count: Int, damaged: Int, dead: Int, note: String, createdAt)
+
+DAOs: Provide DAO methods for create/read/update/delete for each entity and queries to compute aggregated statistics per object (joins and group by species).
+
+Repository: Expose suspend functions and Flows for UI consumption.
+
+Calculations and formulas
+
+Plot area: 
+area_m2
+=
+𝜋
+⋅
+𝑟
+2
+ where 
+𝑟
+ is radius in meters. Display with one decimal as in screenshot (e.g., 50.0 m² for r=3.99).
+
+Plants per hectare (exclude dead):
+
+For each plot: 
+plants_per_ha_plot
+=
+live_plants_in_plot
+plot_area_ha
+ where 
+plot_area_ha
+=
+area_m2
+/
+10000
+.
+
+For object: compute mean of plot-level plants_per_ha across measured plots, then multiply by 1 (already per ha). Round to nearest integer for display.
+
+Skadade/ha: same method but using damaged counts.
+
+Döda plantor/ha: same method using dead counts.
+
+Mean, standard deviation, 95% CI:
+
+Mean = average of counts per plot (plants per plot or per ha as required).
+
+Standard deviation (sample standard deviation) 
+𝑠
+.
+
+95% CI = 
+1.96
+⋅
+𝑠
+𝑛
+ where 
+𝑛
+ is number of measured plots. Display CI as ± value rounded to nearest integer.
+
+Percent healthy: 
+live_plants
+total_plants
+×
+100
+ where total includes damaged and dead as appropriate. Show percent rounded to nearest integer.
+
+PDF export specification
+
+Single object PDF (Exportera till PDF) must match the screenshot layout and include:
+
+Title: Fältinventering: {object name} and Datum (use current date).
+
+Summary block: Areal, Antal provytor (measured/target).
+
+Table of plots with columns: Nr, Radie, Antal träd, Skadade, Döda, Arter, Anteckning. Include all plots in measured order.
+
+Statistik table with the exact rows shown in screenshot: Plantor/ha (exkl. döda), Skadade/ha, Döda plantor/ha, Medel plantor/provyta, Standardavvikelse, 95% Konfidensintervall.
+
+Arter table with columns: Art, Totalt, St/ha, Medelyta.
+
+Footer with generation timestamp.
+
+Implementation: Use Android native PDF APIs (PdfDocument or Jetpack PDF) to render Compose UI into PDF pages or draw with Canvas. Ensure text and tables are legible and formatted similarly to screenshots. Save PDF to external files directory and open Android share sheet for sharing. Provide file path and filename pattern PlantInventering_{objectName}_{yyyyMMdd}.pdf.
+
+UI and UX details
+
+Default Cirkelradie for new plots must be 3.99 m but user can edit before creating. Persist default per object but allow editing per plot.
+
+All lists must be swipeable or have explicit delete icons with confirmation.
+
+Provide inline editing for object note and plot note.
+
+Provide copy latest functionality for both plots and tree entries as shown.
+
+Provide clear error handling and validation messages (e.g., area must be > 0, target plots >= 1).
+
+Provide dark mode support (Material 3 theming).
+
+Acceptance criteria and tests
+
+Replit must produce a working Android project that builds and runs on an emulator or device.
+
+The app must persist data across restarts.
+
+Creating an object with default radius 3.99 and creating plots must produce the same sample plot area values as screenshots.
+
+Statistics screen must compute values using the formulas above and match sample numbers when seeded with the sample data from screenshots.
+
+PDF export must include the same tables and numbers and be shareable.
+
+Provide a small automated unit test suite for calculation functions (mean, sd, CI, plants/ha) and Room DAOs.
+
+Deliverables
+
+Full Android project folder structure printed in the Replit output.
+
+All Kotlin source files for entities, DAOs, repositories, ViewModels, Compose screens, navigation, and PDF export code.
+
+build.gradle and any Gradle wrapper files required to build.
+
+A short README with build and install instructions and where the APK is saved.
+
+A downloadable APK link from Replit when build completes.
+
+A short developer note explaining how the offline data model works and how the PDF export is implemented.
+
+Unit tests for calculation logic.
+
+Strict constraints for Replit AI
+
+Do not remove or simplify any of the features described above. If a feature cannot be implemented, explain why and provide a concrete fallback that preserves the user experience.
+
+Do not implement per‑plot statistics screen; statistics must be for the entire object only.
+
+Do not require any external backend or internet access.
+
+Do not use WebView.
+
+Ensure default radius is 3.99 m and editable.
+
+Sample data to validate against  
+Seed the app with the sample object rere with Areal 2 ha, target 7 plots, and three measured plots matching the screenshots so the Statistics screen shows values close to the screenshot (Totalt/ha 1466 ±11, Skadade/ha 467, Döda plantor/ha 400, Medeltal/provyta 7.3, s 4.62). Use this seeded data to validate PDF output.
+
+PROMPT END

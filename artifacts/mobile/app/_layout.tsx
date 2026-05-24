@@ -26,7 +26,7 @@ function RootLayoutNav() {
   return (
     <Stack
       screenOptions={{
-        headerBackTitle: "Back",
+        headerBackTitle: "Tillbaka",
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.primary,
         headerTitleStyle: { fontFamily: "Inter_600SemiBold", color: colors.foreground },
@@ -35,8 +35,9 @@ function RootLayoutNav() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="inventory/[id]" options={{ title: "Inventory" }} />
-      <Stack.Screen name="plot/[plotId]" options={{ title: "Sample Plot" }} />
+      <Stack.Screen name="inventory/[id]" options={{ title: "Hygge" }} />
+      <Stack.Screen name="inventory/[id]/stats" options={{ title: "Statistik" }} />
+      <Stack.Screen name="plot/[plotId]" options={{ title: "Provyta" }} />
     </Stack>
   );
 }

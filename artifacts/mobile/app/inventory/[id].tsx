@@ -1,14 +1,13 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,32 +20,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInventory } from "@/context/InventoryContext";
 import { useColors } from "@/hooks/useColors";
 import type { SamplePlot } from "@/types";
-import { calculateInventoryStats, fmt } from "@/utils/calculations";
+import { calculateInventoryStats, fmt, plotAreaM2 } from "@/utils/calculations";
 import { exportInventoryPDF } from "@/utils/pdf";
 
-function StatBox({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
-  const colors = useColors();
-  return (
-    <View style={[sStyles.statBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[sStyles.statLabel, { color: colors.mutedForeground }]}>{label}</Text>
-      <Text style={[sStyles.statValue, { color: accent ? colors.accent : colors.primary }]}>{value}</Text>
-      {sub ? <Text style={[sStyles.statSub, { color: colors.mutedForeground }]}>{sub}</Text> : null}
-    </View>
-  );
-}
-
-const sStyles = StyleSheet.create({
-  statBox: { flex: 1, borderRadius: 12, padding: 14, borderWidth: 1, minWidth: 140 },
-  statLabel: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5 },
-  statValue: { fontSize: 22, fontFamily: "Inter_700Bold", marginTop: 4 },
-  statSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
-});
-
 interface PlotFormState {
-  name: string;
-  areaM2: string;
+  radiusM: string;
+  note: string;
 }
-const DEFAULT_PLOT_FORM: PlotFormState = { name: "", areaM2: "" };
 
 export default function InventoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -56,96 +36,96 @@ export default function InventoryDetailScreen() {
 
   const {
     inventories,
+    updateInventory,
     getPlotsForInventory,
     getAllEntriesForInventory,
     addPlot,
     updatePlot,
     deletePlot,
+    copyLastPlot,
   } = useInventory();
 
   const inventory = inventories.find((i) => i.id === id);
   const plots = getPlotsForInventory(id ?? "");
   const allEntries = getAllEntriesForInventory(id ?? "");
 
-  const [showModal, setShowModal] = useState(false);
-  const [editingPlotId, setEditingPlotId] = useState<string | null>(null);
-  const [form, setForm] = useState<PlotFormState>(DEFAULT_PLOT_FORM);
+  const [showPlotModal, setShowPlotModal] = useState(false);
+  const [plotForm, setPlotForm] = useState<PlotFormState>({ radiusM: "3.99", note: "" });
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [noteEditing, setNoteEditing] = useState(false);
+  const [noteValue, setNoteValue] = useState("");
+  const noteRef = useRef<TextInput>(null);
 
   useLayoutEffect(() => {
-    navigation.setOptions({
-      title: inventory?.name ?? "Inventory",
-      headerRight: () => (
-        <TouchableOpacity
-          onPress={handleExport}
-          style={{ marginRight: Platform.OS === "ios" ? 0 : 8 }}
-          hitSlop={8}
-        >
-          <Feather name="share" size={20} color={colors.primary} />
-        </TouchableOpacity>
-      ),
-    });
-  }, [inventory, plots, allEntries, colors.primary]);
+    if (!inventory) return;
+    navigation.setOptions({ title: inventory.name });
+  }, [inventory?.name]);
 
   if (!inventory) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.mutedForeground }}>Inventory not found.</Text>
+        <Text style={{ color: colors.mutedForeground }}>Hygget hittades inte.</Text>
       </View>
     );
   }
 
   const stats = calculateInventoryStats(plots, allEntries);
-  const ciLow = fmt(Math.max(0, stats.meanPlantsPerHa - stats.ci95), 1);
-  const ciHigh = fmt(stats.meanPlantsPerHa + stats.ci95, 1);
 
   const handleExport = async () => {
     if (exporting) return;
     setExporting(true);
     try {
       await exportInventoryPDF(inventory, plots, allEntries, stats);
-    } catch (e) {
-      Alert.alert("Export failed", "Could not generate PDF. Please try again.");
+    } catch {
+      Alert.alert("Export misslyckades", "Kunde inte generera PDF. Försök igen.");
     } finally {
       setExporting(false);
     }
   };
 
-  const openAddPlot = () => {
-    setEditingPlotId(null);
-    setForm(DEFAULT_PLOT_FORM);
-    setShowModal(true);
+  const handleCopyLast = async () => {
+    if (plots.length === 0) {
+      Alert.alert("Inga ytor", "Det finns inga provytor att kopiera.");
+      return;
+    }
+    const newPlot = await copyLastPlot(inventory.id);
+    if (newPlot) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.push(`/plot/${newPlot.id}` as never);
+    }
   };
 
-  const openEditPlot = (plot: SamplePlot) => {
-    setEditingPlotId(plot.id);
-    setForm({ name: plot.name, areaM2: String(plot.areaM2) });
-    setShowModal(true);
+  const openNyYta = () => {
+    setPlotForm({ radiusM: String(inventory.standardRadiusM), note: "" });
+    setShowPlotModal(true);
   };
 
-  const handleSavePlot = async () => {
-    if (!form.name.trim()) return;
-    const areaM2 = parseFloat(form.areaM2) || 0;
+  const handleCreatePlot = async () => {
+    const radiusM = parseFloat(plotForm.radiusM);
+    if (!plotForm.radiusM || isNaN(radiusM) || radiusM <= 0) return;
     setSaving(true);
     try {
-      if (editingPlotId) {
-        await updatePlot(editingPlotId, { name: form.name.trim(), areaM2 });
-      } else {
-        await addPlot({ inventoryId: id!, name: form.name.trim(), areaM2 });
-      }
+      const nextNumber = plots.length > 0 ? Math.max(...plots.map((p) => p.number)) + 1 : 1;
+      const newPlot = await addPlot({
+        inventoryId: inventory.id,
+        number: nextNumber,
+        radiusM,
+        note: plotForm.note.trim(),
+      });
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowPlotModal(false);
+      router.push(`/plot/${newPlot.id}` as never);
     } finally {
       setSaving(false);
-      setShowModal(false);
     }
   };
 
   const handleDeletePlot = (plot: SamplePlot) => {
-    Alert.alert("Delete Plot", `Delete "${plot.name}" and all its tree entries?`, [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert("Ta bort provyta", `Ta bort provyta nr ${plot.number}?`, [
+      { text: "Avbryt", style: "cancel" },
       {
-        text: "Delete",
+        text: "Ta bort",
         style: "destructive",
         onPress: async () => {
           await deletePlot(plot.id);
@@ -155,6 +135,17 @@ export default function InventoryDetailScreen() {
     ]);
   };
 
+  const saveNote = async () => {
+    await updateInventory(inventory.id, { note: noteValue });
+    setNoteEditing(false);
+  };
+
+  const startNoteEdit = () => {
+    setNoteValue(inventory.note ?? "");
+    setNoteEditing(true);
+    setTimeout(() => noteRef.current?.focus(), 100);
+  };
+
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
   return (
@@ -162,73 +153,126 @@ export default function InventoryDetailScreen() {
       <FlatList
         data={plots}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingBottom: bottomPad + 80 }}
-        scrollEnabled={plots.length > 0}
+        contentContainerStyle={{ paddingBottom: bottomPad + 20 }}
+        scrollEnabled={true}
         ListHeaderComponent={
           <View>
-            {/* Info card */}
-            <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.infoRow}>
-                <Feather name="map" size={15} color={colors.primary} />
-                <Text style={[styles.infoText, { color: colors.foreground }]}>{inventory.hectares} hectares</Text>
-              </View>
-              {inventory.comments ? (
-                <View style={[styles.infoRow, { marginTop: 6 }]}>
-                  <Feather name="file-text" size={15} color={colors.primary} />
-                  <Text style={[styles.infoText, { color: colors.mutedForeground }]}>{inventory.comments}</Text>
+            {/* Summary card */}
+            <View style={[styles.summaryCard, { backgroundColor: colors.primary }]}>
+              <View style={styles.summaryRow}>
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Areal</Text>
+                  <Text style={styles.summaryValue}>{inventory.areaHa} ha</Text>
                 </View>
-              ) : null}
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Provytor</Text>
+                  <Text style={styles.summaryValue}>
+                    {plots.length}/{inventory.targetPlots}
+                  </Text>
+                </View>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Träd totalt</Text>
+                  <Text style={styles.summaryValue}>{stats.totalTrees}</Text>
+                </View>
+              </View>
             </View>
 
-            {/* Stats */}
-            {plots.length > 0 && (
-              <View style={styles.statsSection}>
-                <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Statistics</Text>
-                <View style={styles.statsRow}>
-                  <StatBox label="Mean Plants/ha" value={fmt(stats.meanPlantsPerHa, 1)} sub={`SD: ${fmt(stats.sdPlantsPerHa, 1)}`} />
-                  <StatBox label="95% CI" value={`${ciLow}–${ciHigh}`} sub={`±${fmt(stats.ci95, 1)}`} accent />
-                </View>
-                <View style={[styles.statsRow, { marginTop: 10 }]}>
-                  <StatBox label="Mean Damaged/ha" value={fmt(stats.meanDamagedPerHa, 1)} sub={`SD: ${fmt(stats.sdDamagedPerHa, 1)}`} />
-                  <StatBox
-                    label="Total Damaged"
-                    value={`${stats.totalDamaged}/${stats.totalTrees}`}
-                    sub={stats.totalTrees > 0 ? `${fmt((stats.totalDamaged / stats.totalTrees) * 100, 1)}%` : "0%"}
+            {/* Note area */}
+            <TouchableOpacity
+              style={[styles.noteArea, { backgroundColor: colors.card, borderColor: colors.border }]}
+              onPress={startNoteEdit}
+              activeOpacity={0.7}
+            >
+              {noteEditing ? (
+                <View style={styles.noteEditRow}>
+                  <TextInput
+                    ref={noteRef}
+                    style={[styles.noteInput, { color: colors.foreground }]}
+                    value={noteValue}
+                    onChangeText={setNoteValue}
+                    multiline
+                    autoFocus
+                    onBlur={saveNote}
+                    returnKeyType="done"
+                    blurOnSubmit
                   />
+                  <TouchableOpacity onPress={saveNote} style={[styles.noteSaveBtn, { backgroundColor: colors.primary }]}>
+                    <Feather name="check" size={14} color="#fff" />
+                  </TouchableOpacity>
                 </View>
+              ) : (
+                <View style={styles.noteRow}>
+                  <Feather name="file-text" size={14} color={inventory.note ? colors.primary : colors.mutedForeground} />
+                  <Text
+                    style={[
+                      styles.noteText,
+                      { color: inventory.note ? colors.foreground : colors.mutedForeground },
+                    ]}
+                  >
+                    {inventory.note || "Klicka för att lägga till anteckning"}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
 
-                {/* Per-plot breakdown */}
-                <Text style={[styles.subSectionTitle, { color: colors.mutedForeground }]}>Per plot</Text>
-                {stats.plotStats.map((ps) => (
-                  <View key={ps.plotId} style={[styles.plotStatRow, { borderBottomColor: colors.border }]}>
-                    <Text style={[styles.plotStatName, { color: colors.foreground }]} numberOfLines={1}>{ps.plotName}</Text>
-                    <Text style={[styles.plotStatVal, { color: colors.mutedForeground }]}>
-                      {fmt(ps.plantsPerHa, 0)}/ha &nbsp;·&nbsp; {ps.damagedCount} dmg
-                    </Text>
-                  </View>
-                ))}
-              </View>
+            {/* Action buttons */}
+            <View style={styles.actionsRow}>
+              <ActionButton
+                icon="copy"
+                label="Kopiera senaste"
+                onPress={handleCopyLast}
+                colors={colors}
+                variant="secondary"
+              />
+              <ActionButton
+                icon="plus-circle"
+                label="Ny Yta"
+                onPress={openNyYta}
+                colors={colors}
+                variant="primary"
+              />
+              <ActionButton
+                icon={exporting ? "loader" : "share"}
+                label="Exportera PDF"
+                onPress={handleExport}
+                colors={colors}
+                variant="secondary"
+                loading={exporting}
+              />
+            </View>
+
+            {plots.length > 0 && (
+              <TouchableOpacity
+                style={[styles.statsBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+                onPress={() => router.push(`/inventory/${id}/stats` as never)}
+                activeOpacity={0.8}
+              >
+                <Feather name="bar-chart-2" size={16} color={colors.primary} />
+                <Text style={[styles.statsBtnText, { color: colors.primary }]}>
+                  Visa Statistik  {fmtInt(stats.meanPlantsPerHa)} ±{fmtInt(stats.ci95)} /ha
+                </Text>
+                <Feather name="chevron-right" size={16} color={colors.primary} />
+              </TouchableOpacity>
             )}
 
             {/* Plots header */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                Sample Plots ({plots.length})
+                Provytor ({plots.length})
               </Text>
-              <TouchableOpacity
-                style={[styles.addPlotBtn, { backgroundColor: colors.primary }]}
-                onPress={openAddPlot}
-                activeOpacity={0.8}
-              >
-                <Feather name="plus" size={16} color="#fff" />
-                <Text style={styles.addPlotBtnText}>Add Plot</Text>
-              </TouchableOpacity>
             </View>
           </View>
         }
         renderItem={({ item: plot }) => {
           const entries = allEntries.filter((e) => e.plotId === plot.id);
-          const ps = stats.plotStats.find((p) => p.plotId === plot.id);
+          const totalCount = entries.reduce((s, e) => s + e.count, 0);
+          const damagedCount = entries.reduce((s, e) => s + e.damaged, 0);
+          const deadCount = entries.reduce((s, e) => s + e.dead, 0);
+          const areaM2 = plotAreaM2(plot.radiusM);
+          const species = [...new Set(entries.map((e) => e.species))];
+
           return (
             <TouchableOpacity
               style={[styles.plotCard, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -236,40 +280,37 @@ export default function InventoryDetailScreen() {
               activeOpacity={0.75}
             >
               <View style={styles.plotCardTop}>
-                <View>
-                  <Text style={[styles.plotName, { color: colors.foreground }]}>{plot.name}</Text>
-                  <Text style={[styles.plotMeta, { color: colors.mutedForeground }]}>{plot.areaM2} m²</Text>
+                <View style={[styles.plotNumber, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.plotNumberText}>{plot.number}</Text>
                 </View>
-                <View style={styles.cardActions}>
-                  <TouchableOpacity onPress={() => openEditPlot(plot)} hitSlop={8} style={styles.actionBtn}>
-                    <Feather name="edit-2" size={15} color={colors.mutedForeground} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDeletePlot(plot)} hitSlop={8} style={styles.actionBtn}>
-                    <Feather name="trash-2" size={15} color={colors.destructive} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-              <View style={styles.plotBadges}>
-                <View style={[styles.badge, { backgroundColor: colors.secondary }]}>
-                  <Text style={[styles.badgeText, { color: colors.primary }]}>{entries.length} trees</Text>
-                </View>
-                {(ps?.damagedCount ?? 0) > 0 && (
-                  <View style={[styles.badge, { backgroundColor: colors.warningBg ?? "#FEF3C7" }]}>
-                    <Text style={[styles.badgeText, { color: colors.warning ?? "#D97706" }]}>
-                      {ps!.damagedCount} damaged
-                    </Text>
+                <View style={styles.plotInfo}>
+                  <Text style={[styles.plotTitle, { color: colors.foreground }]}>
+                    Provyta {plot.number}  ·  r={fmt(plot.radiusM, 2)}m  ·  {fmt(areaM2, 1)} m²
+                  </Text>
+                  <View style={styles.plotBadges}>
+                    <View style={[styles.badge, { backgroundColor: colors.secondary }]}>
+                      <Text style={[styles.badgeText, { color: colors.primary }]}>{totalCount} träd</Text>
+                    </View>
+                    {damagedCount > 0 && (
+                      <View style={[styles.badge, { backgroundColor: "#FEF3C7" }]}>
+                        <Text style={[styles.badgeText, { color: "#D97706" }]}>{damagedCount} skadade</Text>
+                      </View>
+                    )}
+                    {deadCount > 0 && (
+                      <View style={[styles.badge, { backgroundColor: "#FEE2E2" }]}>
+                        <Text style={[styles.badgeText, { color: colors.destructive }]}>{deadCount} döda</Text>
+                      </View>
+                    )}
                   </View>
-                )}
-                {ps && ps.treeCount > 0 && (
-                  <View style={[styles.badge, { backgroundColor: colors.secondary }]}>
-                    <Text style={[styles.badgeText, { color: colors.mutedForeground }]}>
-                      {fmt(ps.plantsPerHa, 0)} /ha
+                  {species.length > 0 && (
+                    <Text style={[styles.plotSpecies, { color: colors.mutedForeground }]} numberOfLines={1}>
+                      {species.join(", ")}
                     </Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.plotArrow}>
-                <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+                  )}
+                </View>
+                <TouchableOpacity onPress={() => handleDeletePlot(plot)} hitSlop={10} style={styles.deleteBtn}>
+                  <Feather name="trash-2" size={15} color={colors.destructive} />
+                </TouchableOpacity>
               </View>
             </TouchableOpacity>
           );
@@ -278,54 +319,51 @@ export default function InventoryDetailScreen() {
           <View style={styles.plotsEmpty}>
             <Feather name="layers" size={36} color={colors.mutedForeground} />
             <Text style={[styles.plotsEmptyText, { color: colors.mutedForeground }]}>
-              No sample plots yet. Tap "Add Plot" to get started.
+              Inga provytor ännu. Tryck "Ny Yta" för att börja.
             </Text>
           </View>
         }
       />
 
-      {exporting && (
-        <View style={[styles.exportOverlay, { backgroundColor: colors.primary }]}>
-          <ActivityIndicator color="#fff" size="small" />
-          <Text style={styles.exportText}>Generating PDF...</Text>
-        </View>
-      )}
-
-      <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowModal(false)}>
+      {/* Create Plot Modal */}
+      <Modal visible={showPlotModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowPlotModal(false)}>
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-            <TouchableOpacity onPress={() => setShowModal(false)} hitSlop={8}>
-              <Text style={[styles.modalCancel, { color: colors.mutedForeground }]}>Cancel</Text>
+            <TouchableOpacity onPress={() => setShowPlotModal(false)} hitSlop={8}>
+              <Text style={[styles.modalCancel, { color: colors.mutedForeground }]}>Avbryt</Text>
             </TouchableOpacity>
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-              {editingPlotId ? "Edit Plot" : "New Sample Plot"}
-            </Text>
-            <TouchableOpacity onPress={handleSavePlot} disabled={!form.name.trim() || saving} hitSlop={8}>
-              <Text style={[styles.modalSave, { color: form.name.trim() ? colors.primary : colors.mutedForeground }]}>
-                {saving ? "Saving..." : "Save"}
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Skapa ny Provyta</Text>
+            <TouchableOpacity onPress={handleCreatePlot} disabled={saving} hitSlop={8}>
+              <Text style={[styles.modalSave, { color: colors.primary }]}>
+                {saving ? "Skapar..." : "Skapa & Starta"}
               </Text>
             </TouchableOpacity>
           </View>
           <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Plot Name *</Text>
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Cirkelradie (m)</Text>
             <TextInput
               style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-              value={form.name}
-              onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
-              placeholder="e.g. Plot 1"
-              placeholderTextColor={colors.mutedForeground}
-              autoFocus
-              returnKeyType="next"
-            />
-            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Area (m²)</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-              value={form.areaM2}
-              onChangeText={(v) => setForm((f) => ({ ...f, areaM2: v }))}
-              placeholder="e.g. 100"
-              placeholderTextColor={colors.mutedForeground}
+              value={plotForm.radiusM}
+              onChangeText={(v) => setPlotForm((f) => ({ ...f, radiusM: v }))}
               keyboardType="decimal-pad"
-              returnKeyType="done"
+              autoFocus
+            />
+            {plotForm.radiusM ? (
+              <Text style={[styles.areaPreview, { color: colors.mutedForeground }]}>
+                Yta: {fmt(plotAreaM2(parseFloat(plotForm.radiusM) || 0), 1)} m²
+              </Text>
+            ) : null}
+
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Anteckning yta</Text>
+            <TextInput
+              style={[styles.input, styles.textarea, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+              value={plotForm.note}
+              onChangeText={(v) => setPlotForm((f) => ({ ...f, note: v }))}
+              placeholder="Valfri anteckning..."
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
             />
           </ScrollView>
         </View>
@@ -334,31 +372,100 @@ export default function InventoryDetailScreen() {
   );
 }
 
+function ActionButton({
+  icon,
+  label,
+  onPress,
+  colors,
+  variant,
+  loading,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
+  variant: "primary" | "secondary";
+  loading?: boolean;
+}) {
+  const bg = variant === "primary" ? colors.primary : colors.card;
+  const fg = variant === "primary" ? "#fff" : colors.foreground;
+  const border = variant === "primary" ? colors.primary : colors.border;
+  return (
+    <TouchableOpacity
+      style={[styles.actionBtn, { backgroundColor: bg, borderColor: border }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={fg} />
+      ) : (
+        <Feather name={icon as never} size={15} color={fg} />
+      )}
+      <Text style={[styles.actionBtnText, { color: fg }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function fmtInt(v: number) {
+  return Math.round(v).toString();
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  infoCard: {
+  summaryCard: {
     margin: 16,
-    marginBottom: 8,
-    borderRadius: 12,
-    padding: 14,
+    marginBottom: 12,
+    borderRadius: 14,
+    padding: 16,
+  },
+  summaryRow: { flexDirection: "row", justifyContent: "space-around" },
+  summaryItem: { alignItems: "center" },
+  summaryLabel: { fontSize: 11, color: "rgba(255,255,255,0.7)", fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5 },
+  summaryValue: { fontSize: 22, color: "#fff", fontFamily: "Inter_700Bold", marginTop: 3 },
+  summaryDivider: { width: 1, backgroundColor: "rgba(255,255,255,0.2)" },
+  noteArea: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    minHeight: 44,
+  },
+  noteRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  noteText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  noteEditRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  noteInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20, minHeight: 44 },
+  noteSaveBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", marginTop: 2 },
+  actionsRow: { flexDirection: "row", paddingHorizontal: 16, gap: 8, marginBottom: 10 },
+  actionBtn: {
+    flex: 1,
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderRadius: 10,
     borderWidth: 1,
   },
-  infoRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  infoText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
-  statsSection: { paddingHorizontal: 16, marginBottom: 16 },
-  statsRow: { flexDirection: "row", gap: 10 },
-  sectionTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold", marginBottom: 10 },
-  subSectionTitle: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5, marginTop: 16, marginBottom: 8 },
-  plotStatRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth },
-  plotStatName: { fontSize: 14, fontFamily: "Inter_500Medium", flex: 1, marginRight: 8 },
-  plotStatVal: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, marginBottom: 10 },
-  addPlotBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
-  addPlotBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  actionBtnText: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center" },
+  statsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 16,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  statsBtnText: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold", marginHorizontal: 8 },
+  sectionHeader: { paddingHorizontal: 16, paddingBottom: 8 },
+  sectionTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
   plotCard: {
     marginHorizontal: 16,
-    marginBottom: 10,
+    marginBottom: 8,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
@@ -368,29 +475,18 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1,
   },
-  plotCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  plotName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  plotMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  cardActions: { flexDirection: "row", gap: 8 },
-  actionBtn: { padding: 4 },
-  plotBadges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  plotArrow: { position: "absolute", right: 14, top: "50%" },
+  plotCardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  plotNumber: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  plotNumberText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
+  plotInfo: { flex: 1 },
+  plotTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  plotBadges: { flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 6 },
+  badge: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 5 },
+  badgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  plotSpecies: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 5 },
+  deleteBtn: { padding: 4 },
   plotsEmpty: { alignItems: "center", padding: 40, gap: 10 },
   plotsEmptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
-  exportOverlay: {
-    position: "absolute",
-    bottom: 30,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  exportText: { color: "#fff", fontSize: 14, fontFamily: "Inter_500Medium" },
   modal: { flex: 1 },
   modalHeader: {
     flexDirection: "row",
@@ -406,4 +502,6 @@ const styles = StyleSheet.create({
   modalBody: { padding: 20 },
   fieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 6, marginTop: 16 },
   input: { borderRadius: 10, borderWidth: 1, padding: 13, fontSize: 16, fontFamily: "Inter_400Regular" },
+  textarea: { minHeight: 80 },
+  areaPreview: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 6, marginLeft: 4 },
 });

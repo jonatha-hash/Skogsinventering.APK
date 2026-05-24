@@ -2,7 +2,17 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import type { InventoryObject, SamplePlot, TreeEntry, InventoryStats } from "@/types";
-import { fmt } from "./calculations";
+import { fmt, fmtInt, plotAreaM2 } from "./calculations";
+
+function svDate(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function svDateTime(): string {
+  const d = new Date();
+  return `${svDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 export async function exportInventoryPDF(
   inventory: InventoryObject,
@@ -17,43 +27,45 @@ export async function exportInventoryPDF(
   }
 
   const plotRows = plots
+    .sort((a, b) => a.number - b.number)
     .map((plot) => {
       const entries = entriesByPlot[plot.id] ?? [];
-      const treeRows = entries
-        .map(
-          (e) => `
-          <tr>
-            <td>${e.species || "–"}</td>
-            <td>${e.heightCm > 0 ? e.heightCm + " cm" : "–"}</td>
-            <td class="${e.damaged ? "damaged" : "ok"}">${e.damaged ? "Yes" : "No"}</td>
-            <td>${e.notes || "–"}</td>
-          </tr>`
-        )
-        .join("");
-
-      const ps = stats.plotStats.find((p) => p.plotId === plot.id);
-
+      const totalCount = entries.reduce((s, e) => s + e.count, 0);
+      const damagedCount = entries.reduce((s, e) => s + e.damaged, 0);
+      const deadCount = entries.reduce((s, e) => s + e.dead, 0);
+      const species = [...new Set(entries.map((e) => e.species))].join(", ");
       return `
-        <div class="plot-section">
-          <h3>Sample Plot: ${plot.name}</h3>
-          <p class="meta">Area: ${plot.areaM2} m² &nbsp;|&nbsp; Trees: ${ps?.treeCount ?? 0} &nbsp;|&nbsp; Damaged: ${ps?.damagedCount ?? 0}</p>
-          <p class="meta">Plants/ha: <strong>${fmt(ps?.plantsPerHa ?? 0)}</strong> &nbsp;|&nbsp; Damaged/ha: <strong>${fmt(ps?.damagedPerHa ?? 0)}</strong></p>
-          ${
-            entries.length > 0
-              ? `<table>
-                  <thead>
-                    <tr><th>Species</th><th>Height</th><th>Damaged</th><th>Notes</th></tr>
-                  </thead>
-                  <tbody>${treeRows}</tbody>
-                </table>`
-              : `<p class="empty">No tree entries recorded.</p>`
-          }
-        </div>`;
+        <tr>
+          <td>${plot.number}</td>
+          <td>${fmt(plot.radiusM, 2)} m</td>
+          <td>${totalCount}</td>
+          <td>${damagedCount}</td>
+          <td>${deadCount}</td>
+          <td>${species || "–"}</td>
+          <td>${plot.note || "–"}</td>
+        </tr>`;
     })
     .join("");
 
-  const ciLow = stats.meanPlantsPerHa - stats.ci95;
-  const ciHigh = stats.meanPlantsPerHa + stats.ci95;
+  const speciesRows = stats.speciesStats
+    .sort((a, b) => b.total - a.total)
+    .map(
+      (s) => `
+      <tr>
+        <td>${s.species}</td>
+        <td>${s.total}</td>
+        <td>${fmtInt(s.perHa)}</td>
+        <td>${fmt(s.avgPerPlot, 1)}</td>
+      </tr>`
+    )
+    .join("");
+
+  const ciLow = Math.max(0, Math.round(stats.meanPlantsPerHa - stats.ci95));
+  const ciHigh = Math.round(stats.meanPlantsPerHa + stats.ci95);
+  const damagePct =
+    stats.totalTrees > 0
+      ? fmt((stats.totalDamaged / stats.totalTrees) * 100, 1)
+      : "0.0";
 
   const html = `<!DOCTYPE html>
 <html>
@@ -61,64 +73,80 @@ export async function exportInventoryPDF(
   <meta charset="utf-8"/>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11pt; color: #1A2E1E; padding: 32px; }
-    h1 { font-size: 22pt; color: #2D6A4F; margin-bottom: 4px; }
-    h2 { font-size: 14pt; color: #2D6A4F; margin-top: 28px; margin-bottom: 10px; border-bottom: 2px solid #2D6A4F; padding-bottom: 4px; }
-    h3 { font-size: 12pt; color: #2D6A4F; margin-bottom: 6px; }
-    .header-meta { color: #6B8F71; font-size: 10pt; margin-bottom: 6px; }
-    .comments { background: #F4F7F4; border-left: 3px solid #52B788; padding: 8px 12px; margin-top: 8px; font-size: 10pt; border-radius: 3px; }
-    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
-    .stat-box { background: #F4F7F4; border: 1px solid #D4E6D5; border-radius: 6px; padding: 12px; }
-    .stat-label { font-size: 9pt; color: #6B8F71; text-transform: uppercase; letter-spacing: 0.5px; }
-    .stat-value { font-size: 16pt; font-weight: bold; color: #2D6A4F; margin-top: 2px; }
-    .stat-sub { font-size: 9pt; color: #6B8F71; margin-top: 2px; }
-    .plot-section { margin-top: 24px; page-break-inside: avoid; }
-    .meta { font-size: 10pt; color: #6B8F71; margin-bottom: 6px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10pt; }
-    th { background: #2D6A4F; color: white; padding: 6px 10px; text-align: left; }
-    td { padding: 5px 10px; border-bottom: 1px solid #E8F0E9; }
+    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10pt; color: #1A1A1A; padding: 28px 32px; }
+    h1 { font-size: 20pt; color: #2D6A4F; margin-bottom: 2px; }
+    h2 { font-size: 13pt; color: #2D6A4F; margin: 24px 0 8px; border-bottom: 2px solid #2D6A4F; padding-bottom: 4px; }
+    .meta-block { background: #F4F7F4; border: 1px solid #D4E6D5; border-radius: 6px; padding: 10px 14px; margin: 12px 0; display: flex; gap: 32px; flex-wrap: wrap; }
+    .meta-item { display: flex; flex-direction: column; }
+    .meta-label { font-size: 8pt; color: #6B8F71; text-transform: uppercase; letter-spacing: 0.5px; }
+    .meta-value { font-size: 13pt; font-weight: bold; color: #2D6A4F; }
+    table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-bottom: 8px; }
+    th { background: #2D6A4F; color: white; padding: 6px 8px; text-align: left; font-size: 9pt; }
+    td { padding: 5px 8px; border-bottom: 1px solid #E8F0E9; vertical-align: top; }
     tr:nth-child(even) td { background: #F4F7F4; }
-    .damaged { color: #C53030; font-weight: bold; }
-    .ok { color: #2D6A4F; }
-    .empty { color: #6B8F71; font-style: italic; padding: 8px 0; }
-    .footer { margin-top: 40px; font-size: 9pt; color: #6B8F71; text-align: center; border-top: 1px solid #D4E6D5; padding-top: 10px; }
-    .generated { font-size: 9pt; color: #6B8F71; margin-top: 4px; }
+    .stat-table td:first-child { font-weight: 600; color: #333; width: 55%; }
+    .stat-table td:last-child { text-align: right; font-weight: bold; color: #2D6A4F; }
+    .note-block { background: #fffbf0; border-left: 3px solid #52B788; padding: 8px 12px; margin-bottom: 10px; font-size: 9.5pt; border-radius: 3px; }
+    .footer { margin-top: 32px; font-size: 8pt; color: #6B8F71; text-align: center; border-top: 1px solid #D4E6D5; padding-top: 10px; }
+    .health-bar { height: 10px; background: #E8F0E9; border-radius: 5px; overflow: hidden; margin-top: 4px; }
+    .health-fill { height: 100%; background: #52B788; border-radius: 5px; }
   </style>
 </head>
 <body>
-  <h1>${inventory.name}</h1>
-  <p class="header-meta">Area: ${inventory.hectares} hectares &nbsp;|&nbsp; Plots: ${stats.plotCount} &nbsp;|&nbsp; Total Trees: ${stats.totalTrees}</p>
-  <p class="generated">Generated: ${new Date().toLocaleDateString("sv-SE")} ${new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}</p>
-  ${inventory.comments ? `<div class="comments">${inventory.comments}</div>` : ""}
+  <h1>Fältinventering: ${inventory.name}</h1>
+  <p style="color:#6B8F71; font-size:9pt; margin-top:3px;">Datum: ${svDate()}</p>
 
-  <h2>Summary Statistics</h2>
-  <div class="stats-grid">
-    <div class="stat-box">
-      <div class="stat-label">Mean Plants / ha</div>
-      <div class="stat-value">${fmt(stats.meanPlantsPerHa, 1)}</div>
-      <div class="stat-sub">SD: ${fmt(stats.sdPlantsPerHa, 1)}</div>
+  <div class="meta-block">
+    <div class="meta-item">
+      <span class="meta-label">Areal</span>
+      <span class="meta-value">${inventory.areaHa} ha</span>
     </div>
-    <div class="stat-box">
-      <div class="stat-label">95% Confidence Interval</div>
-      <div class="stat-value">${fmt(ciLow, 1)} – ${fmt(ciHigh, 1)}</div>
-      <div class="stat-sub">±${fmt(stats.ci95, 1)} plants/ha</div>
+    <div class="meta-item">
+      <span class="meta-label">Antal provytor</span>
+      <span class="meta-value">${stats.plotCount}/${inventory.targetPlots}</span>
     </div>
-    <div class="stat-box">
-      <div class="stat-label">Mean Damaged / ha</div>
-      <div class="stat-value">${fmt(stats.meanDamagedPerHa, 1)}</div>
-      <div class="stat-sub">SD: ${fmt(stats.sdDamagedPerHa, 1)}</div>
-    </div>
-    <div class="stat-box">
-      <div class="stat-label">Total Damaged Trees</div>
-      <div class="stat-value">${stats.totalDamaged}</div>
-      <div class="stat-sub">of ${stats.totalTrees} total (${stats.totalTrees > 0 ? fmt((stats.totalDamaged / stats.totalTrees) * 100, 1) : "0.0"}%)</div>
+    <div class="meta-item">
+      <span class="meta-label">Beståndshälsa</span>
+      <span class="meta-value">${stats.healthPercent}% frisk</span>
     </div>
   </div>
 
-  <h2>Sample Plots</h2>
-  ${plotRows.length > 0 ? plotRows : "<p class='empty'>No sample plots recorded.</p>"}
+  ${inventory.note ? `<div class="note-block"><strong>Anteckning:</strong> ${inventory.note}</div>` : ""}
 
-  <div class="footer">PlantInventering — Regeneration Inventory Report</div>
+  <h2>Provytor</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Nr</th><th>Radie</th><th>Antal träd</th><th>Skadade</th><th>Döda</th><th>Arter</th><th>Anteckning</th>
+      </tr>
+    </thead>
+    <tbody>${plotRows || '<tr><td colspan="7" style="color:#6B8F71;font-style:italic;">Inga provytor registrerade.</td></tr>'}</tbody>
+  </table>
+
+  <h2>Statistik</h2>
+  <table class="stat-table">
+    <tbody>
+      <tr><td>Plantor/ha (exkl. döda)</td><td>${fmtInt(stats.meanPlantsPerHa)}</td></tr>
+      <tr><td>Skadade/ha</td><td>${fmtInt(stats.damagedPerHa)} (${damagePct}% av beståndet)</td></tr>
+      <tr><td>Döda plantor/ha</td><td>${fmtInt(stats.deadPerHa)} (totalt ${stats.totalDead} st)</td></tr>
+      <tr><td>Medel plantor/provyta</td><td>${fmt(stats.meanPerPlot, 1)}</td></tr>
+      <tr><td>Standardavvikelse (s)</td><td>${fmt(stats.sdPlantsPerHa, 2)}</td></tr>
+      <tr><td>95% Konfidensintervall</td><td>${fmtInt(stats.meanPlantsPerHa)} ±${fmtInt(stats.ci95)} (${ciLow}–${ciHigh} /ha)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Arter</h2>
+  <table>
+    <thead>
+      <tr><th>Art</th><th>Totalt</th><th>St/ha</th><th>Medelyta</th></tr>
+    </thead>
+    <tbody>${speciesRows || '<tr><td colspan="4" style="color:#6B8F71;font-style:italic;">Inga trädarter registrerade.</td></tr>'}</tbody>
+  </table>
+
+  <div class="footer">
+    PlantInventering — Genererad ${svDateTime()}
+    &nbsp;|&nbsp; Fil: PlantInventering_${inventory.name.replace(/\s+/g, "_")}_${svDate().replace(/-/g, "")}.pdf
+  </div>
 </body>
 </html>`;
 
@@ -127,7 +155,7 @@ export async function exportInventoryPDF(
   if (Platform.OS === "web") {
     const link = document.createElement("a");
     link.href = uri;
-    link.download = `${inventory.name.replace(/\s+/g, "_")}_rapport.pdf`;
+    link.download = `PlantInventering_${inventory.name.replace(/\s+/g, "_")}_${svDate().replace(/-/g, "")}.pdf`;
     link.click();
     return;
   }
@@ -136,7 +164,7 @@ export async function exportInventoryPDF(
   if (canShare) {
     await Sharing.shareAsync(uri, {
       mimeType: "application/pdf",
-      dialogTitle: `Export: ${inventory.name}`,
+      dialogTitle: `Exportera: ${inventory.name}`,
       UTI: "com.adobe.pdf",
     });
   }

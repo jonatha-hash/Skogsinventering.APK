@@ -7,7 +7,6 @@ import {
   FlatList,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,20 +20,32 @@ import { useInventory } from "@/context/InventoryContext";
 import { useColors } from "@/hooks/useColors";
 import type { InventoryObject } from "@/types";
 
-function InventoryCard({
+interface FormState {
+  name: string;
+  areaHa: string;
+  targetPlots: string;
+  standardRadiusM: string;
+  note: string;
+}
+
+const DEFAULT_FORM: FormState = {
+  name: "",
+  areaHa: "",
+  targetPlots: "",
+  standardRadiusM: "3.99",
+  note: "",
+};
+
+function ObjectCard({
   item,
   plotCount,
-  treeCount,
   onPress,
   onDelete,
-  onEdit,
 }: {
   item: InventoryObject;
   plotCount: number;
-  treeCount: number;
   onPress: () => void;
   onDelete: () => void;
-  onEdit: () => void;
 }) {
   const colors = useColors();
   return (
@@ -43,99 +54,109 @@ function InventoryCard({
       onPress={onPress}
       activeOpacity={0.75}
     >
-      <View style={styles.cardHeader}>
-        <View style={[styles.iconWrap, { backgroundColor: colors.secondary }]}>
-          <Feather name="grid" size={18} color={colors.primary} />
+      <View style={styles.cardMain}>
+        <View style={[styles.cardIcon, { backgroundColor: colors.secondary }]}>
+          <Feather name="map" size={18} color={colors.primary} />
         </View>
-        <View style={styles.cardActions}>
-          <TouchableOpacity onPress={onEdit} hitSlop={8} style={styles.actionBtn}>
-            <Feather name="edit-2" size={16} color={colors.mutedForeground} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={onDelete} hitSlop={8} style={styles.actionBtn}>
+        <View style={styles.cardBody}>
+          <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
+            {item.areaHa} ha{item.areaHa === 1 ? "" : ""}
+            {"  ·  "}
+            Mål: {item.targetPlots} ytor
+          </Text>
+          <View style={styles.progressRow}>
+            <View style={[styles.progressBg, { backgroundColor: colors.secondary }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    backgroundColor: colors.accent,
+                    width: `${Math.min(100, (plotCount / Math.max(1, item.targetPlots)) * 100)}%`,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={[styles.progressLabel, { color: colors.mutedForeground }]}>
+              {plotCount}/{item.targetPlots} ytor
+            </Text>
+          </View>
+        </View>
+        <View style={styles.cardRight}>
+          <TouchableOpacity onPress={onDelete} hitSlop={10} style={styles.deleteBtn}>
             <Feather name="trash-2" size={16} color={colors.destructive} />
           </TouchableOpacity>
+          <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
         </View>
       </View>
-      <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={2}>
-        {item.name}
-      </Text>
-      <Text style={[styles.cardMeta, { color: colors.mutedForeground }]}>
-        {item.hectares} ha
-      </Text>
-      <View style={styles.cardStats}>
-        <View style={[styles.statBadge, { backgroundColor: colors.secondary }]}>
-          <Feather name="layers" size={11} color={colors.primary} />
-          <Text style={[styles.statText, { color: colors.primary }]}>{plotCount} plots</Text>
-        </View>
-        <View style={[styles.statBadge, { backgroundColor: colors.secondary }]}>
-          <Feather name="git-branch" size={11} color={colors.primary} />
-          <Text style={[styles.statText, { color: colors.primary }]}>{treeCount} trees</Text>
-        </View>
-      </View>
-      {item.comments ? (
-        <Text style={[styles.comments, { color: colors.mutedForeground }]} numberOfLines={2}>
-          {item.comments}
-        </Text>
-      ) : null}
     </TouchableOpacity>
   );
 }
 
-interface FormState {
-  name: string;
-  hectares: string;
-  comments: string;
-}
-
-const DEFAULT_FORM: FormState = { name: "", hectares: "", comments: "" };
-
-export default function InventoriesScreen() {
+export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { inventories, plots, entries, addInventory, updateInventory, deleteInventory, loading } = useInventory();
+  const { inventories, plots, addInventory, updateInventory, deleteInventory } = useInventory();
 
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(DEFAULT_FORM);
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Partial<FormState>>({});
 
-  const openAdd = () => {
+  const openCreate = () => {
     setEditingId(null);
     setForm(DEFAULT_FORM);
+    setErrors({});
     setShowModal(true);
   };
 
-  const openEdit = (item: InventoryObject) => {
-    setEditingId(item.id);
-    setForm({ name: item.name, hectares: String(item.hectares), comments: item.comments });
-    setShowModal(true);
+  const validate = (): boolean => {
+    const e: Partial<FormState> = {};
+    if (!form.name.trim()) e.name = "Namn krävs";
+    const area = parseFloat(form.areaHa);
+    if (!form.areaHa || isNaN(area) || area <= 0) e.areaHa = "Areal måste vara > 0";
+    const target = parseInt(form.targetPlots);
+    if (!form.targetPlots || isNaN(target) || target < 1) e.targetPlots = "Minst 1 provyta";
+    const radius = parseFloat(form.standardRadiusM);
+    if (!form.standardRadiusM || isNaN(radius) || radius <= 0) e.standardRadiusM = "Radie måste vara > 0";
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) return;
-    const hectares = parseFloat(form.hectares) || 0;
+    if (!validate()) return;
     setSaving(true);
     try {
+      const data = {
+        name: form.name.trim(),
+        areaHa: parseFloat(form.areaHa),
+        targetPlots: parseInt(form.targetPlots),
+        standardRadiusM: parseFloat(form.standardRadiusM),
+        note: form.note.trim(),
+      };
       if (editingId) {
-        await updateInventory(editingId, { name: form.name.trim(), hectares, comments: form.comments.trim() });
+        await updateInventory(editingId, data);
       } else {
-        await addInventory({ name: form.name.trim(), hectares, comments: form.comments.trim() });
+        await addInventory(data);
       }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setShowModal(false);
     } finally {
       setSaving(false);
-      setShowModal(false);
     }
   };
 
   const handleDelete = (item: InventoryObject) => {
     Alert.alert(
-      "Delete Inventory",
-      `Delete "${item.name}" and all its plots and tree entries? This cannot be undone.`,
+      "Ta bort hygge",
+      `Ta bort "${item.name}" och alla dess provytor och trädregistreringar? Går ej att ångra.`,
       [
-        { text: "Cancel", style: "cancel" },
+        { text: "Avbryt", style: "cancel" },
         {
-          text: "Delete",
+          text: "Ta bort",
           style: "destructive",
           onPress: async () => {
             await deleteInventory(item.id);
@@ -151,19 +172,19 @@ export default function InventoriesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: colors.background, borderBottomColor: colors.border }]}>
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: topPad + 14, borderBottomColor: colors.border, backgroundColor: colors.background }]}>
         <View>
-          <Text style={[styles.headerTitle, { color: colors.foreground }]}>PlantInventering</Text>
-          <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>
-            {inventories.length} {inventories.length === 1 ? "inventory" : "inventories"}
-          </Text>
+          <Text style={[styles.appTitle, { color: colors.primary }]}>Skogsinventering</Text>
+          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Dina Hyggen</Text>
         </View>
         <TouchableOpacity
-          style={[styles.addBtn, { backgroundColor: colors.primary }]}
-          onPress={openAdd}
+          style={[styles.newBtn, { backgroundColor: colors.primary }]}
+          onPress={openCreate}
           activeOpacity={0.8}
         >
-          <Feather name="plus" size={20} color={colors.primaryForeground} />
+          <Feather name="plus" size={16} color="#fff" />
+          <Text style={styles.newBtnText}>Nytt</Text>
         </TouchableOpacity>
       </View>
 
@@ -178,82 +199,127 @@ export default function InventoriesScreen() {
         scrollEnabled={inventories.length > 0}
         renderItem={({ item }) => {
           const plotCount = plots.filter((p) => p.inventoryId === item.id).length;
-          const plotIds = plots.filter((p) => p.inventoryId === item.id).map((p) => p.id);
-          const treeCount = entries.filter((e) => plotIds.includes(e.plotId)).length;
           return (
-            <InventoryCard
+            <ObjectCard
               item={item}
               plotCount={plotCount}
-              treeCount={treeCount}
               onPress={() => router.push(`/inventory/${item.id}` as never)}
-              onEdit={() => openEdit(item)}
               onDelete={() => handleDelete(item)}
             />
           );
         }}
         ListEmptyComponent={
-          loading ? null : (
-            <View style={styles.emptyState}>
-              <Feather name="inbox" size={48} color={colors.mutedForeground} />
-              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No inventories yet</Text>
-              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-                Tap + to create your first regeneration inventory object
-              </Text>
-            </View>
-          )
+          <View style={styles.empty}>
+            <Feather name="wind" size={52} color={colors.mutedForeground} />
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Inga hyggen ännu</Text>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+              Tryck på "+ Nytt" för att skapa ditt första objekt
+            </Text>
+          </View>
         }
       />
 
-      <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowModal(false)}>
+      {/* Create Modal */}
+      <Modal
+        visible={showModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowModal(false)}
+      >
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
             <TouchableOpacity onPress={() => setShowModal(false)} hitSlop={8}>
-              <Text style={[styles.modalCancel, { color: colors.mutedForeground }]}>Cancel</Text>
+              <Text style={[styles.modalCancel, { color: colors.mutedForeground }]}>Avbryt</Text>
             </TouchableOpacity>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-              {editingId ? "Edit Inventory" : "New Inventory"}
+              Skapa nytt hygge
             </Text>
-            <TouchableOpacity onPress={handleSave} disabled={!form.name.trim() || saving} hitSlop={8}>
-              <Text style={[styles.modalSave, { color: form.name.trim() ? colors.primary : colors.mutedForeground }]}>
-                {saving ? "Saving..." : "Save"}
+            <TouchableOpacity onPress={handleSave} disabled={saving} hitSlop={8}>
+              <Text style={[styles.modalSave, { color: colors.primary }]}>
+                {saving ? "Sparar..." : "Skapa"}
               </Text>
             </TouchableOpacity>
           </View>
+
           <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Name *</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-              value={form.name}
-              onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
-              placeholder="e.g. Björkäng block A"
-              placeholderTextColor={colors.mutedForeground}
-              autoFocus
-              returnKeyType="next"
-            />
-            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Area (hectares)</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-              value={form.hectares}
-              onChangeText={(v) => setForm((f) => ({ ...f, hectares: v }))}
-              placeholder="e.g. 12.5"
-              placeholderTextColor={colors.mutedForeground}
-              keyboardType="decimal-pad"
-              returnKeyType="next"
-            />
-            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Comments</Text>
-            <TextInput
-              style={[styles.input, styles.textarea, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-              value={form.comments}
-              onChangeText={(v) => setForm((f) => ({ ...f, comments: v }))}
-              placeholder="Additional notes or metadata..."
-              placeholderTextColor={colors.mutedForeground}
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-            />
+            <Field label="Namn / Traktdirektiv *" error={errors.name}>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.card, borderColor: errors.name ? colors.destructive : colors.border, color: colors.foreground }]}
+                value={form.name}
+                onChangeText={(v) => { setForm((f) => ({ ...f, name: v })); setErrors((e) => ({ ...e, name: undefined })); }}
+                placeholder="T.ex. Kallebo 1:4"
+                placeholderTextColor={colors.mutedForeground}
+                autoFocus
+              />
+            </Field>
+
+            <Field label="Areal (ha) *" error={errors.areaHa}>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.card, borderColor: errors.areaHa ? colors.destructive : colors.border, color: colors.foreground }]}
+                value={form.areaHa}
+                onChangeText={(v) => { setForm((f) => ({ ...f, areaHa: v })); setErrors((e) => ({ ...e, areaHa: undefined })); }}
+                placeholder="T.ex. 5.5"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="decimal-pad"
+              />
+            </Field>
+
+            <Field label="Mål provytor *" error={errors.targetPlots}>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.card, borderColor: errors.targetPlots ? colors.destructive : colors.border, color: colors.foreground }]}
+                value={form.targetPlots}
+                onChangeText={(v) => { setForm((f) => ({ ...f, targetPlots: v })); setErrors((e) => ({ ...e, targetPlots: undefined })); }}
+                placeholder="T.ex. 7"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="number-pad"
+              />
+            </Field>
+
+            <Field label="Standardradie (m) *" error={errors.standardRadiusM}>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.card, borderColor: errors.standardRadiusM ? colors.destructive : colors.border, color: colors.foreground }]}
+                value={form.standardRadiusM}
+                onChangeText={(v) => { setForm((f) => ({ ...f, standardRadiusM: v })); setErrors((e) => ({ ...e, standardRadiusM: undefined })); }}
+                placeholder="3.99"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="decimal-pad"
+              />
+            </Field>
+
+            <Field label="Anteckning objekt">
+              <TextInput
+                style={[styles.input, styles.textarea, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+                value={form.note}
+                onChangeText={(v) => setForm((f) => ({ ...f, note: v }))}
+                placeholder="T.ex. svår terräng"
+                placeholderTextColor={colors.mutedForeground}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+              />
+            </Field>
           </ScrollView>
         </View>
       </Modal>
+    </View>
+  );
+}
+
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  const colors = useColors();
+  return (
+    <View style={{ marginBottom: 4 }}>
+      <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{label}</Text>
+      {children}
+      {error ? <Text style={[styles.fieldError, { color: colors.destructive }]}>{error}</Text> : null}
     </View>
   );
 }
@@ -268,38 +334,41 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  headerSub: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  addBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  appTitle: { fontSize: 26, fontFamily: "Inter_700Bold" },
+  sectionLabel: { fontSize: 13, fontFamily: "Inter_500Medium", marginTop: 1 },
+  newBtn: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 20,
   },
-  list: { padding: 16, gap: 12 },
+  newBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  list: { padding: 16, gap: 10 },
   listEmpty: { flex: 1, justifyContent: "center" },
   card: {
     borderRadius: 14,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
     shadowColor: "#000",
     shadowOpacity: 0.04,
     shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
+    shadowRadius: 6,
     elevation: 2,
   },
-  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  iconWrap: { width: 34, height: 34, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  cardActions: { flexDirection: "row", gap: 8 },
-  actionBtn: { padding: 4 },
-  cardTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
-  cardMeta: { fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 10 },
-  cardStats: { flexDirection: "row", gap: 8, marginBottom: 8 },
-  statBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  statText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  comments: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18, marginTop: 4 },
-  emptyState: { alignItems: "center", padding: 40, gap: 12 },
+  cardMain: { flexDirection: "row", alignItems: "center", gap: 12 },
+  cardIcon: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  cardBody: { flex: 1 },
+  cardTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  cardSub: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
+  progressBg: { flex: 1, height: 5, borderRadius: 3, overflow: "hidden" },
+  progressFill: { height: "100%", borderRadius: 3 },
+  progressLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  cardRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  deleteBtn: { padding: 6 },
+  empty: { alignItems: "center", padding: 40, gap: 12 },
   emptyTitle: { fontSize: 20, fontFamily: "Inter_600SemiBold" },
   emptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
   modal: { flex: 1 },
@@ -315,7 +384,8 @@ const styles = StyleSheet.create({
   modalCancel: { fontSize: 16, fontFamily: "Inter_400Regular" },
   modalSave: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   modalBody: { padding: 20 },
-  fieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 6, marginTop: 16 },
+  fieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 6, marginTop: 18 },
+  fieldError: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 4 },
   input: { borderRadius: 10, borderWidth: 1, padding: 13, fontSize: 16, fontFamily: "Inter_400Regular" },
-  textarea: { minHeight: 100 },
+  textarea: { minHeight: 80 },
 });
