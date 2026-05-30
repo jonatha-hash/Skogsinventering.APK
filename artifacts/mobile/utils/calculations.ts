@@ -45,7 +45,7 @@ export function calculateInventoryStats(
     const totalCount = entries.reduce((s, e) => s + e.count, 0);
     const damagedCount = entries.reduce((s, e) => s + e.damaged, 0);
     const deadCount = entries.reduce((s, e) => s + e.dead, 0);
-    const liveCount = totalCount - deadCount;
+    const liveCount = totalCount;
     const areaM2 = plotAreaM2(plot.radiusM);
     const areaHa = areaM2 / 10000;
 

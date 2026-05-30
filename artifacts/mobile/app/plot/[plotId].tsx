@@ -1,10 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import React, { useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   Alert,
-  FlatList,
   Modal,
   Platform,
   ScrollView,
@@ -35,31 +34,33 @@ function Counter({
   value,
   onChange,
   color,
+  borderBottom,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   color: string;
+  borderBottom?: boolean;
 }) {
   const colors = useColors();
   return (
-    <View style={counterStyles.wrap}>
+    <View style={[counterStyles.wrap, borderBottom && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
       <Text style={[counterStyles.label, { color: colors.mutedForeground }]}>{label}</Text>
       <View style={counterStyles.row}>
         <TouchableOpacity
           style={[counterStyles.btn, { backgroundColor: colors.secondary }]}
           onPress={() => onChange(Math.max(0, value - 1))}
-          hitSlop={4}
+          activeOpacity={0.7}
         >
-          <Feather name="minus" size={16} color={colors.foreground} />
+          <Feather name="minus" size={26} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[counterStyles.value, { color }]}>{value}</Text>
         <TouchableOpacity
           style={[counterStyles.btn, { backgroundColor: color }]}
           onPress={() => onChange(value + 1)}
-          hitSlop={4}
+          activeOpacity={0.7}
         >
-          <Feather name="plus" size={16} color="#fff" />
+          <Feather name="plus" size={26} color="#fff" />
         </TouchableOpacity>
       </View>
     </View>
@@ -67,11 +68,11 @@ function Counter({
 }
 
 const counterStyles = StyleSheet.create({
-  wrap: { alignItems: "center", flex: 1 },
-  label: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 6 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  btn: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  value: { fontSize: 22, fontFamily: "Inter_700Bold", minWidth: 32, textAlign: "center" },
+  wrap: { paddingVertical: 14, paddingHorizontal: 4 },
+  label: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  btn: { width: 56, height: 56, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  value: { fontSize: 40, fontFamily: "Inter_700Bold", minWidth: 64, textAlign: "center", lineHeight: 48 },
 });
 
 function SpeciesPicker({
@@ -126,7 +127,7 @@ export default function PlotDetailScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
 
-  const { plots, inventories, getEntriesForPlot, addEntry, updateEntry, deleteEntry } = useInventory();
+  const { plots, inventories, getEntriesForPlot, addEntry, updateEntry, deleteEntry, updatePlot } = useInventory();
 
   const plot = plots.find((p) => p.id === plotId);
   const inventory = inventories.find((i) => i.id === plot?.inventoryId);
@@ -137,6 +138,10 @@ export default function PlotDetailScreen() {
   const [showSpeciesPicker, setShowSpeciesPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(true);
+
+  const [noteValue, setNoteValue] = useState(plot?.note ?? "");
+  const [noteEditing, setNoteEditing] = useState(false);
+  const noteRef = useRef<TextInput>(null);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: plot ? `Provyta ${plot.number}` : "Provyta" });
@@ -174,8 +179,8 @@ export default function PlotDetailScreen() {
 
   const handleSave = async () => {
     const count = parseInt(form.count) || 0;
-    const damaged = Math.min(parseInt(form.damaged) || 0, count);
-    const dead = Math.min(parseInt(form.dead) || 0, count);
+    const damaged = parseInt(form.damaged) || 0;
+    const dead = parseInt(form.dead) || 0;
     setSaving(true);
     try {
       if (editingId) {
@@ -204,6 +209,16 @@ export default function PlotDetailScreen() {
     ]);
   };
 
+  const saveNote = async () => {
+    await updatePlot(plot.id, { note: noteValue });
+    setNoteEditing(false);
+  };
+
+  const startNoteEdit = () => {
+    setNoteEditing(true);
+    setTimeout(() => noteRef.current?.focus(), 80);
+  };
+
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
   return (
@@ -215,17 +230,53 @@ export default function PlotDetailScreen() {
         {/* Plot header */}
         <View style={[styles.plotHeader, { backgroundColor: colors.primary }]}>
           <Text style={styles.plotHeaderTitle}>
-            Nr {plot.number}  ·  r={fmt(plot.radiusM, 2)}m  ·  Yta {fmt(areaM2, 1)} m²
+            {"Nr "}{plot.number}{"  ·  r="}{fmt(plot.radiusM, 2)}{"m  ·  Yta "}{fmt(areaM2, 1)}{" m²"}
           </Text>
           {inventory && (
             <Text style={styles.plotHeaderSub}>{inventory.name}</Text>
           )}
           <View style={styles.plotSummary}>
-            <SummaryPill icon="git-branch" label={`${totalCount} träd`} />
+            <SummaryPill icon="git-branch" label={`${totalCount} levande`} />
             <SummaryPill icon="alert-triangle" label={`${damagedCount} skadade`} highlight={damagedCount > 0} />
             <SummaryPill icon="x-circle" label={`${deadCount} döda`} dead={deadCount > 0} />
           </View>
         </View>
+
+        {/* Plot note */}
+        <TouchableOpacity
+          style={[styles.noteArea, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={startNoteEdit}
+          activeOpacity={0.7}
+        >
+          {noteEditing ? (
+            <View style={styles.noteEditRow}>
+              <TextInput
+                ref={noteRef}
+                style={[styles.noteInput, { color: colors.foreground }]}
+                value={noteValue}
+                onChangeText={setNoteValue}
+                multiline
+                autoFocus
+                onBlur={saveNote}
+                returnKeyType="done"
+                blurOnSubmit
+                placeholder="Anteckning yta..."
+                placeholderTextColor={colors.mutedForeground}
+              />
+              <TouchableOpacity onPress={saveNote} style={[styles.noteSaveBtn, { backgroundColor: colors.primary }]}>
+                <Feather name="check" size={14} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.noteRow}>
+              <Feather name="file-text" size={14} color={noteValue ? colors.primary : colors.mutedForeground} />
+              <Text style={[styles.noteText, { color: noteValue ? colors.foreground : colors.mutedForeground }]}>
+                {noteValue || "Anteckning yta – klicka för att redigera"}
+              </Text>
+              <Feather name="edit-2" size={13} color={colors.mutedForeground} />
+            </View>
+          )}
+        </TouchableOpacity>
 
         {/* Add / Edit form */}
         <View style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -253,22 +304,22 @@ export default function PlotDetailScreen() {
                 </View>
               </TouchableOpacity>
 
-              {/* Counters */}
-              <View style={[styles.countersRow, { borderColor: colors.border }]}>
+              {/* Vertical counters */}
+              <View style={[styles.countersCol, { borderColor: colors.border }]}>
                 <Counter
-                  label="Antal"
+                  label="Levande"
                   value={parseInt(form.count) || 0}
                   onChange={(v) => setForm((f) => ({ ...f, count: String(v) }))}
                   color={colors.primary}
+                  borderBottom
                 />
-                <View style={[styles.counterDivider, { backgroundColor: colors.border }]} />
                 <Counter
                   label="Skadade"
                   value={parseInt(form.damaged) || 0}
                   onChange={(v) => setForm((f) => ({ ...f, damaged: String(v) }))}
                   color="#D97706"
+                  borderBottom
                 />
-                <View style={[styles.counterDivider, { backgroundColor: colors.border }]} />
                 <Counter
                   label="Döda"
                   value={parseInt(form.dead) || 0}
@@ -277,12 +328,12 @@ export default function PlotDetailScreen() {
                 />
               </View>
 
-              {/* Note */}
+              {/* Entry note */}
               <TextInput
-                style={[styles.noteInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
+                style={[styles.entryNoteInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
                 value={form.note}
                 onChangeText={(v) => setForm((f) => ({ ...f, note: v }))}
-                placeholder="Anteckning yta (valfri)"
+                placeholder="Anteckning träd (valfri)"
                 placeholderTextColor={colors.mutedForeground}
                 multiline
               />
@@ -336,7 +387,7 @@ export default function PlotDetailScreen() {
                   <Text style={[styles.entrySpecies, { color: colors.foreground }]}>{entry.species}</Text>
                   <View style={styles.entryStats}>
                     <View style={[styles.entryBadge, { backgroundColor: colors.secondary }]}>
-                      <Text style={[styles.entryBadgeText, { color: colors.primary }]}>{entry.count} st</Text>
+                      <Text style={[styles.entryBadgeText, { color: colors.primary }]}>{entry.count} lev.</Text>
                     </View>
                     {entry.damaged > 0 && (
                       <View style={[styles.entryBadge, { backgroundColor: "#FEF3C7" }]}>
@@ -408,95 +459,48 @@ const pillStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  plotHeader: {
-    padding: 20,
-    paddingTop: 16,
-    paddingBottom: 18,
-  },
+  plotHeader: { padding: 20, paddingTop: 16, paddingBottom: 18 },
   plotHeaderTitle: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
   plotHeaderSub: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2, marginBottom: 10 },
   plotSummary: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  formCard: {
-    margin: 16,
-    marginBottom: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: "hidden",
-  },
-  formToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 14,
-  },
+
+  noteArea: { marginHorizontal: 16, marginTop: 12, marginBottom: 4, borderRadius: 10, padding: 12, borderWidth: 1, minHeight: 44 },
+  noteRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  noteText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  noteEditRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  noteInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20, minHeight: 44 },
+  noteSaveBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", marginTop: 2 },
+
+  formCard: { margin: 16, marginBottom: 12, borderRadius: 14, borderWidth: 1, overflow: "hidden" },
+  formToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 14 },
   formToggleText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   formBody: { paddingHorizontal: 14, paddingBottom: 14 },
   speciesBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 12,
-    marginBottom: 14,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    borderRadius: 10, borderWidth: 1, padding: 12, marginBottom: 14,
   },
   speciesBtnLabel: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5 },
   speciesBtnRight: { flexDirection: "row", alignItems: "center", gap: 6 },
   speciesBtnValue: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  countersRow: {
-    flexDirection: "row",
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 14,
-    marginBottom: 12,
-    alignItems: "center",
-  },
-  counterDivider: { width: 1, height: 50 },
-  noteInput: {
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 12,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    marginBottom: 12,
-    minHeight: 44,
+
+  countersCol: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, marginBottom: 14 },
+
+  entryNoteInput: {
+    borderRadius: 10, borderWidth: 1, padding: 12,
+    fontSize: 14, fontFamily: "Inter_400Regular",
+    marginBottom: 12, minHeight: 44,
   },
   formActions: { flexDirection: "row", gap: 8 },
-  cancelBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  cancelBtn: { flex: 1, height: 48, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   cancelBtnText: { fontSize: 15, fontFamily: "Inter_500Medium" },
-  saveBtn: {
-    flex: 2,
-    height: 44,
-    borderRadius: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
+  saveBtn: { flex: 2, height: 48, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   saveBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  listCard: {
-    marginHorizontal: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: "hidden",
-  },
+
+  listCard: { marginHorizontal: 16, borderRadius: 14, borderWidth: 1, overflow: "hidden" },
   listTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", padding: 14, paddingBottom: 10 },
   listEmpty: { padding: 20, alignItems: "center" },
   listEmptyText: { fontSize: 14, fontFamily: "Inter_400Regular" },
-  entryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
+  entryRow: { flexDirection: "row", alignItems: "center", paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   entryIndicator: { width: 4, height: 36, borderRadius: 2, marginRight: 10 },
   entryContent: { flex: 1 },
   entrySpecies: { fontSize: 15, fontFamily: "Inter_600SemiBold" },

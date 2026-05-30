@@ -28,18 +28,17 @@ export async function exportInventoryPDF(
     .sort((a, b) => a.number - b.number)
     .map((p) => {
       const entries = entriesByPlot[p.id] ?? [];
-      const total = entries.reduce((s, e) => s + e.count, 0);
+      const live = entries.reduce((s, e) => s + e.count, 0);
       const damaged = entries.reduce((s, e) => s + e.damaged, 0);
       const dead = entries.reduce((s, e) => s + e.dead, 0);
       const areaM2 = plotAreaM2(p.radiusM);
       const areaHa = areaM2 / 10000;
-      const live = total - dead;
       const perHa = areaHa > 0 ? Math.round(live / areaHa) : 0;
       return `<tr>
         <td>${p.number}</td>
         <td>${fmt(p.radiusM, 2)}</td>
         <td>${fmt(areaM2, 1)}</td>
-        <td>${total}</td>
+        <td>${live}</td>
         <td>${damaged}</td>
         <td>${dead}</td>
         <td>${perHa}</td>
@@ -59,6 +58,8 @@ export async function exportInventoryPDF(
     </tr>`)
     .join("");
 
+  const objectNote = inventory.note ? inventory.note : "–";
+
   const html = `<!DOCTYPE html>
 <html lang="sv">
 <head>
@@ -67,7 +68,9 @@ export async function exportInventoryPDF(
   body { font-family: Arial, sans-serif; font-size: 12px; color: #1A2E1E; padding: 20px; }
   h1 { font-size: 20px; color: #2D6A4F; margin-bottom: 4px; }
   h2 { font-size: 14px; color: #2D6A4F; margin-top: 20px; margin-bottom: 6px; }
-  .meta { color: #6B8F71; font-size: 11px; margin-bottom: 16px; }
+  .meta { color: #6B8F71; font-size: 11px; margin-bottom: 8px; }
+  .object-note { font-size: 12px; color: #1A2E1E; margin-bottom: 16px; }
+  .object-note strong { color: #2D6A4F; }
   .summary { display: flex; gap: 24px; margin-bottom: 16px; padding: 12px; background: #E8F0E9; border-radius: 6px; }
   .stat { display: flex; flex-direction: column; }
   .stat-label { font-size: 10px; color: #6B8F71; text-transform: uppercase; }
@@ -81,6 +84,7 @@ export async function exportInventoryPDF(
 <body>
   <h1>${inventory.name}</h1>
   <p class="meta">Exportdatum: ${svDateTime()} &nbsp;|&nbsp; Areal: ${inventory.areaHa} ha &nbsp;|&nbsp; Antal provytor: ${stats.plotCount}</p>
+  <p class="object-note"><strong>Anteckning objekt:</strong> ${objectNote}</p>
 
   <div class="summary">
     <div class="stat"><span class="stat-label">Medel träd/ha</span><span class="stat-value">${fmtInt(stats.meanPlantsPerHa)}</span></div>
@@ -92,7 +96,7 @@ export async function exportInventoryPDF(
 
   <h2>Provytor</h2>
   <table>
-    <thead><tr><th>Nr</th><th>Radie (m)</th><th>Yta (m²)</th><th>Totalt</th><th>Skadade</th><th>Döda</th><th>St/ha</th><th>Anteckning</th></tr></thead>
+    <thead><tr><th>Nr</th><th>Radie (m)</th><th>Yta (m²)</th><th>Levande</th><th>Skadade</th><th>Döda</th><th>St/ha</th><th>Anteckning</th></tr></thead>
     <tbody>${plotRows}</tbody>
   </table>
 
