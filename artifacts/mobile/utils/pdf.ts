@@ -33,7 +33,7 @@ export async function exportInventoryPDF(
       const dead = entries.reduce((s, e) => s + e.dead, 0);
       const areaM2 = plotAreaM2(p.radiusM);
       const areaHa = areaM2 / 10000;
-      const perHa = areaHa > 0 ? Math.round((live + damaged) / areaHa) : 0;
+      const perHa = areaHa > 0 ? Math.round(live / areaHa) : 0;
       return `<tr>
         <td>${p.number}</td>
         <td>${fmt(p.radiusM, 2)}</td>

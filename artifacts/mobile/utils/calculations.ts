@@ -58,7 +58,7 @@ export function calculateInventoryStats(
       damagedCount,
       deadCount,
       liveCount,
-      plantsPerHa: areaHa > 0 ? (liveCount + damagedCount) / areaHa : 0,
+      plantsPerHa: areaHa > 0 ? liveCount / areaHa : 0,
       damagedPerHa: areaHa > 0 ? damagedCount / areaHa : 0,
       deadPerHa: areaHa > 0 ? deadCount / areaHa : 0,
     };
@@ -76,15 +76,15 @@ export function calculateInventoryStats(
   const totalDamaged = plotStats.reduce((s, p) => s + p.damagedCount, 0);
   const totalDead = plotStats.reduce((s, p) => s + p.deadCount, 0);
   const totalLive = plotStats.reduce((s, p) => s + p.liveCount, 0);
-  const totalTrees = totalLive + totalDamaged;
+  const totalTrees = totalLive;
 
   const meanDamagedPerHa = mean(damagedPerHaValues);
   const meanDeadPerHa = mean(deadPerHaValues);
-  const meanPerPlot = mean(plotStats.map((p) => p.liveCount + p.damagedCount));
+  const meanPerPlot = mean(plotStats.map((p) => p.liveCount));
 
   const healthPercent =
     totalTrees > 0
-      ? Math.round(((totalTrees - totalDamaged) / totalTrees) * 100)
+      ? Math.round(((totalTrees - totalDamaged) / Math.max(totalTrees, 1)) * 100)
       : 100;
 
   const speciesMap: Record<
@@ -103,7 +103,7 @@ export function calculateInventoryStats(
       speciesMap[e.species].dead += e.dead;
       if (areaHa > 0) {
         speciesMap[e.species].perHaArr.push(
-          (e.count + e.damaged) / areaHa
+          e.count / areaHa
         );
       }
     }
