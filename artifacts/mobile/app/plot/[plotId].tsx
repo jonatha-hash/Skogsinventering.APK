@@ -292,17 +292,25 @@ export default function PlotDetailScreen() {
 
           {showForm && (
             <View style={styles.formBody}>
-              {/* Species selector */}
-              <TouchableOpacity
-                style={[styles.speciesBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-                onPress={() => setShowSpeciesPicker(true)}
-              >
+              {/* Species ComboBox — type freely or pick from dropdown */}
+              <View style={[styles.speciesBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                 <Text style={[styles.speciesBtnLabel, { color: colors.mutedForeground }]}>Trädart</Text>
                 <View style={styles.speciesBtnRight}>
-                  <Text style={[styles.speciesBtnValue, { color: colors.foreground }]}>{form.species}</Text>
-                  <Feather name="chevron-down" size={16} color={colors.mutedForeground} />
+                  <TextInput
+                    style={[styles.speciesComboInput, { color: colors.foreground }]}
+                    value={form.species}
+                    onChangeText={(v) => setForm((f) => ({ ...f, species: v }))}
+                    placeholder="Ange art..."
+                    placeholderTextColor={colors.mutedForeground}
+                    returnKeyType="done"
+                    selectTextOnFocus
+                    autoCapitalize="words"
+                  />
+                  <TouchableOpacity onPress={() => setShowSpeciesPicker(true)} hitSlop={10}>
+                    <Feather name="chevron-down" size={16} color={colors.mutedForeground} />
+                  </TouchableOpacity>
                 </View>
-              </TouchableOpacity>
+              </View>
 
               {/* Vertical counters */}
               <View style={[styles.countersCol, { borderColor: colors.border }]}>
@@ -480,8 +488,8 @@ const styles = StyleSheet.create({
     borderRadius: 10, borderWidth: 1, padding: 12, marginBottom: 14,
   },
   speciesBtnLabel: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5 },
-  speciesBtnRight: { flexDirection: "row", alignItems: "center", gap: 6 },
-  speciesBtnValue: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  speciesBtnRight: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1, justifyContent: "flex-end" },
+  speciesComboInput: { fontSize: 16, fontFamily: "Inter_600SemiBold", textAlign: "right", flex: 1, padding: 0, minWidth: 60 },
 
   countersCol: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, marginBottom: 14 },
 

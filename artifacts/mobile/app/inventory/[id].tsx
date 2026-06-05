@@ -246,47 +246,48 @@ export default function InventoryDetailScreen() {
           const areaM2 = plotAreaM2(plot.radiusM);
           const species = [...new Set(entries.map((e) => e.species))];
           return (
-            <TouchableOpacity
-              style={[styles.plotCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-              onPress={() => router.push(`/plot/${plot.id}` as never)}
-              activeOpacity={0.75}
-            >
-              <View style={styles.plotCardTop}>
-                <View style={[styles.plotNumber, { backgroundColor: colors.primary }]}>
-                  <Text style={styles.plotNumberText}>{plot.number}</Text>
-                </View>
-                <View style={styles.plotInfo}>
-                  <Text style={[styles.plotTitle, { color: colors.foreground }]}>
-                    {"Provyta "}{plot.number}{"  ·  r="}{fmt(plot.radiusM, 2)}{"m  ·  "}{fmt(areaM2, 1)}{" m²"}
-                  </Text>
-                  <View style={styles.plotBadges}>
-                    <View style={[styles.badge, { backgroundColor: colors.secondary }]}>
-                      <Text style={[styles.badgeText, { color: colors.primary }]}>{totalCount} träd</Text>
+            <View style={styles.plotCardWrap}>
+              <TouchableOpacity
+                style={[styles.plotCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={() => router.push(`/plot/${plot.id}` as never)}
+                activeOpacity={0.75}
+              >
+                <View style={[styles.plotCardTop, { paddingRight: 44 }]}>
+                  <View style={[styles.plotNumber, { backgroundColor: colors.primary }]}>
+                    <Text style={styles.plotNumberText}>{plot.number}</Text>
+                  </View>
+                  <View style={styles.plotInfo}>
+                    <Text style={[styles.plotTitle, { color: colors.foreground }]}>
+                      {"Provyta "}{plot.number}{"  ·  r="}{fmt(plot.radiusM, 2)}{"m  ·  "}{fmt(areaM2, 1)}{" m²"}
+                    </Text>
+                    <View style={styles.plotBadges}>
+                      <View style={[styles.badge, { backgroundColor: colors.secondary }]}>
+                        <Text style={[styles.badgeText, { color: colors.primary }]}>{totalCount} träd</Text>
+                      </View>
+                      {damagedCount > 0 && (
+                        <View style={[styles.badge, { backgroundColor: "#FEF3C7" }]}>
+                          <Text style={[styles.badgeText, { color: "#D97706" }]}>{damagedCount} skadade</Text>
+                        </View>
+                      )}
+                      {deadCount > 0 && (
+                        <View style={[styles.badge, { backgroundColor: "#FEE2E2" }]}>
+                          <Text style={[styles.badgeText, { color: colors.destructive }]}>{deadCount} döda</Text>
+                        </View>
+                      )}
                     </View>
-                    {damagedCount > 0 && (
-                      <View style={[styles.badge, { backgroundColor: "#FEF3C7" }]}>
-                        <Text style={[styles.badgeText, { color: "#D97706" }]}>{damagedCount} skadade</Text>
-                      </View>
-                    )}
-                    {deadCount > 0 && (
-                      <View style={[styles.badge, { backgroundColor: "#FEE2E2" }]}>
-                        <Text style={[styles.badgeText, { color: colors.destructive }]}>{deadCount} döda</Text>
-                      </View>
+                    {species.length > 0 && (
+                      <Text style={[styles.plotSpecies, { color: colors.mutedForeground }]} numberOfLines={1}>
+                        {species.join(", ")}
+                      </Text>
                     )}
                   </View>
-                  {species.length > 0 && (
-                    <Text style={[styles.plotSpecies, { color: colors.mutedForeground }]} numberOfLines={1}>
-                      {species.join(", ")}
-                    </Text>
-                  )}
                 </View>
-                <View onStartShouldSetResponder={() => true}>
-                  <TouchableOpacity onPress={() => handleDeletePlot(plot)} hitSlop={10} style={styles.deleteBtn}>
-                    <Feather name="trash-2" size={15} color={colors.destructive} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </TouchableOpacity>
+              </TouchableOpacity>
+              {/* Delete sits OUTSIDE the card TouchableOpacity to avoid Android nesting issues */}
+              <TouchableOpacity onPress={() => handleDeletePlot(plot)} hitSlop={12} style={styles.plotDeleteBtn}>
+                <Feather name="trash-2" size={15} color={colors.destructive} />
+              </TouchableOpacity>
+            </View>
           );
         }}
         ListEmptyComponent={
@@ -389,8 +390,10 @@ const styles = StyleSheet.create({
   statsBtnText: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold", marginHorizontal: 8 },
   sectionHeader: { paddingHorizontal: 16, paddingBottom: 8 },
   sectionTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
-  plotCard: { marginHorizontal: 16, marginBottom: 8, borderRadius: 12, padding: 14, borderWidth: 1, shadowColor: "#000", shadowOpacity: 0.03, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4, elevation: 1 },
+  plotCardWrap: { position: "relative", marginHorizontal: 16, marginBottom: 8 },
+  plotCard: { borderRadius: 12, padding: 14, borderWidth: 1, shadowColor: "#000", shadowOpacity: 0.03, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4, elevation: 1 },
   plotCardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  plotDeleteBtn: { position: "absolute", top: 0, right: 0, bottom: 0, width: 44, alignItems: "center", justifyContent: "center" },
   plotNumber: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   plotNumberText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
   plotInfo: { flex: 1 },

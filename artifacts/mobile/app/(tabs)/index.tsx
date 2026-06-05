@@ -49,51 +49,47 @@ function ObjectCard({
 }) {
   const colors = useColors();
   return (
-    <TouchableOpacity
-      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-      onPress={onPress}
-      activeOpacity={0.75}
-    >
-      <View style={styles.cardMain}>
-        <View style={[styles.cardIcon, { backgroundColor: colors.secondary }]}>
-          <Feather name="map" size={18} color={colors.primary} />
-        </View>
-        <View style={styles.cardBody}>
-          <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
-            {item.areaHa} ha{item.areaHa === 1 ? "" : ""}
-            {"  ·  "}
-            Mål: {item.targetPlots} ytor
-          </Text>
-          <View style={styles.progressRow}>
-            <View style={[styles.progressBg, { backgroundColor: colors.secondary }]}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    backgroundColor: colors.accent,
-                    width: `${Math.min(100, (plotCount / Math.max(1, item.targetPlots)) * 100)}%`,
-                  },
-                ]}
-              />
-            </View>
-            <Text style={[styles.progressLabel, { color: colors.mutedForeground }]}>
-              {plotCount}/{item.targetPlots} ytor
+    <View style={styles.cardWrap}>
+      <TouchableOpacity
+        style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+        onPress={onPress}
+        activeOpacity={0.75}
+      >
+        <View style={[styles.cardMain, { paddingRight: 52 }]}>
+          <View style={[styles.cardIcon, { backgroundColor: colors.secondary }]}>
+            <Feather name="map" size={18} color={colors.primary} />
+          </View>
+          <View style={styles.cardBody}>
+            <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>
+              {item.name}
             </Text>
+            <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
+              {item.areaHa} ha{"  ·  "}Mål: {item.targetPlots} ytor
+            </Text>
+            <View style={styles.progressRow}>
+              <View style={[styles.progressBg, { backgroundColor: colors.secondary }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      backgroundColor: colors.accent,
+                      width: `${Math.min(100, (plotCount / Math.max(1, item.targetPlots)) * 100)}%`,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.progressLabel, { color: colors.mutedForeground }]}>
+                {plotCount}/{item.targetPlots} ytor
+              </Text>
+            </View>
           </View>
         </View>
-        <View style={styles.cardRight}>
-          <View onStartShouldSetResponder={() => true}>
-            <TouchableOpacity onPress={onDelete} hitSlop={10} style={styles.deleteBtn}>
-              <Feather name="trash-2" size={16} color={colors.destructive} />
-            </TouchableOpacity>
-          </View>
-          <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
-        </View>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+      {/* Delete sits OUTSIDE the card TouchableOpacity to avoid Android nesting issues */}
+      <TouchableOpacity onPress={onDelete} hitSlop={12} style={styles.cardDeleteBtn}>
+        <Feather name="trash-2" size={16} color={colors.destructive} />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -368,8 +364,8 @@ const styles = StyleSheet.create({
   progressBg: { flex: 1, height: 5, borderRadius: 3, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 3 },
   progressLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
-  cardRight: { flexDirection: "row", alignItems: "center", gap: 6 },
-  deleteBtn: { padding: 6 },
+  cardWrap: { position: "relative" },
+  cardDeleteBtn: { position: "absolute", top: 0, right: 0, bottom: 0, width: 48, alignItems: "center", justifyContent: "center" },
   empty: { alignItems: "center", padding: 40, gap: 12 },
   emptyTitle: { fontSize: 20, fontFamily: "Inter_600SemiBold" },
   emptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
