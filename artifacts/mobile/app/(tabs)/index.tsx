@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   FlatList,
   Modal,
   Platform,
@@ -14,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useInventory } from "@/context/InventoryContext";
@@ -103,6 +103,7 @@ export default function HomeScreen() {
   const [form, setForm] = useState<FormState>(DEFAULT_FORM);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Partial<FormState>>({});
+  const [confirmDelete, setConfirmDelete] = useState<InventoryObject | null>(null);
 
   const openCreate = () => {
     setEditingId(null);
@@ -148,21 +149,7 @@ export default function HomeScreen() {
   };
 
   const handleDelete = (item: InventoryObject) => {
-    Alert.alert(
-      "Ta bort hygge",
-      `Ta bort "${item.name}" och alla dess provytor och trädregistreringar? Går ej att ångra.`,
-      [
-        { text: "Avbryt", style: "cancel" },
-        {
-          text: "Ta bort",
-          style: "destructive",
-          onPress: async () => {
-            await deleteInventory(item.id);
-            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          },
-        },
-      ]
-    );
+    setConfirmDelete(item);
   };
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
@@ -299,6 +286,20 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      <ConfirmModal
+        visible={confirmDelete !== null}
+        title="Ta bort hygge"
+        message={confirmDelete ? `Ta bort "${confirmDelete.name}" och alla dess provytor och trädregistreringar? Går ej att ångra.` : ""}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={async () => {
+          if (!confirmDelete) return;
+          const id = confirmDelete.id;
+          setConfirmDelete(null);
+          await deleteInventory(id);
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        }}
+      />
     </View>
   );
 }

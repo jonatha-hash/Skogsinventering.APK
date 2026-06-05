@@ -4,7 +4,6 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Platform,
@@ -15,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useInventory } from "@/context/InventoryContext";
@@ -56,6 +56,7 @@ export default function InventoryDetailScreen() {
   const [exporting, setExporting] = useState(false);
   const [noteEditing, setNoteEditing] = useState(false);
   const [noteValue, setNoteValue] = useState("");
+  const [confirmDeletePlot, setConfirmDeletePlot] = useState<SamplePlot | null>(null);
   const noteRef = useRef<TextInput>(null);
 
   useLayoutEffect(() => {
@@ -78,18 +79,15 @@ export default function InventoryDetailScreen() {
     setExporting(true);
     try {
       await exportInventoryPDF(inventory, plots, allEntries, stats);
-    } catch {
-      Alert.alert("Export misslyckades", "Kunde inte generera PDF. Försök igen.");
+    } catch (e) {
+      console.warn("Export misslyckades", e);
     } finally {
       setExporting(false);
     }
   };
 
   const handleCopyLast = async () => {
-    if (plots.length === 0) {
-      Alert.alert("Inga ytor", "Det finns inga provytor att kopiera.");
-      return;
-    }
+    if (plots.length === 0) return;
     const newPlot = await copyLastPlot(inventory.id);
     if (newPlot) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -123,17 +121,7 @@ export default function InventoryDetailScreen() {
   };
 
   const handleDeletePlot = (plot: SamplePlot) => {
-    Alert.alert("Ta bort provyta", `Ta bort provyta nr ${plot.number}?`, [
-      { text: "Avbryt", style: "cancel" },
-      {
-        text: "Ta bort",
-        style: "destructive",
-        onPress: async () => {
-          await deletePlot(plot.id);
-          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        },
-      },
-    ]);
+    setConfirmDeletePlot(plot);
   };
 
   const saveNote = async () => {
@@ -341,6 +329,20 @@ export default function InventoryDetailScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      <ConfirmModal
+        visible={confirmDeletePlot !== null}
+        title="Ta bort provyta"
+        message={confirmDeletePlot ? `Ta bort provyta nr ${confirmDeletePlot.number} och alla dess trädregistreringar?` : ""}
+        onCancel={() => setConfirmDeletePlot(null)}
+        onConfirm={async () => {
+          if (!confirmDeletePlot) return;
+          const id = confirmDeletePlot.id;
+          setConfirmDeletePlot(null);
+          await deletePlot(id);
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        }}
+      />
     </View>
   );
 }

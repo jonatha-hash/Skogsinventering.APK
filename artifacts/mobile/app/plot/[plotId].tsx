@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
@@ -13,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useInventory } from "@/context/InventoryContext";
@@ -138,6 +138,7 @@ export default function PlotDetailScreen() {
   const [showSpeciesPicker, setShowSpeciesPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(true);
+  const [confirmDeleteEntry, setConfirmDeleteEntry] = useState<TreeEntry | null>(null);
 
   const [noteValue, setNoteValue] = useState(plot?.note ?? "");
   const [noteEditing, setNoteEditing] = useState(false);
@@ -196,17 +197,7 @@ export default function PlotDetailScreen() {
   };
 
   const handleDelete = (entry: TreeEntry) => {
-    Alert.alert("Ta bort trädinlägg", `Ta bort ${entry.count} st ${entry.species}?`, [
-      { text: "Avbryt", style: "cancel" },
-      {
-        text: "Ta bort",
-        style: "destructive",
-        onPress: async () => {
-          await deleteEntry(entry.id);
-          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        },
-      },
-    ]);
+    setConfirmDeleteEntry(entry);
   };
 
   const saveNote = async () => {
@@ -433,6 +424,20 @@ export default function PlotDetailScreen() {
         selected={form.species}
         onSelect={(s) => setForm((f) => ({ ...f, species: s }))}
         onClose={() => setShowSpeciesPicker(false)}
+      />
+
+      <ConfirmModal
+        visible={confirmDeleteEntry !== null}
+        title="Ta bort trädinlägg"
+        message={confirmDeleteEntry ? `Ta bort ${confirmDeleteEntry.count} st ${confirmDeleteEntry.species}?` : ""}
+        onCancel={() => setConfirmDeleteEntry(null)}
+        onConfirm={async () => {
+          if (!confirmDeleteEntry) return;
+          const id = confirmDeleteEntry.id;
+          setConfirmDeleteEntry(null);
+          await deleteEntry(id);
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        }}
       />
     </View>
   );
