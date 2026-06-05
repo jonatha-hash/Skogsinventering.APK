@@ -85,9 +85,11 @@ function ObjectCard({
           </View>
         </View>
         <View style={styles.cardRight}>
-          <TouchableOpacity onPress={onDelete} hitSlop={10} style={styles.deleteBtn}>
-            <Feather name="trash-2" size={16} color={colors.destructive} />
-          </TouchableOpacity>
+          <View onStartShouldSetResponder={() => true}>
+            <TouchableOpacity onPress={onDelete} hitSlop={10} style={styles.deleteBtn}>
+              <Feather name="trash-2" size={16} color={colors.destructive} />
+            </TouchableOpacity>
+          </View>
           <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
         </View>
       </View>

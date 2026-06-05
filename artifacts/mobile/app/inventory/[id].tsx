@@ -280,9 +280,11 @@ export default function InventoryDetailScreen() {
                     </Text>
                   )}
                 </View>
-                <TouchableOpacity onPress={() => handleDeletePlot(plot)} hitSlop={10} style={styles.deleteBtn}>
-                  <Feather name="trash-2" size={15} color={colors.destructive} />
-                </TouchableOpacity>
+                <View onStartShouldSetResponder={() => true}>
+                  <TouchableOpacity onPress={() => handleDeletePlot(plot)} hitSlop={10} style={styles.deleteBtn}>
+                    <Feather name="trash-2" size={15} color={colors.destructive} />
+                  </TouchableOpacity>
+                </View>
               </View>
             </TouchableOpacity>
           );

@@ -71,7 +71,7 @@ const counterStyles = StyleSheet.create({
   wrap: { paddingVertical: 14, paddingHorizontal: 4 },
   label: { fontSize: 11, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  btn: { width: 56, height: 56, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  btn: { width: 112, height: 56, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   value: { fontSize: 40, fontFamily: "Inter_700Bold", minWidth: 64, textAlign: "center", lineHeight: 48 },
 });
 

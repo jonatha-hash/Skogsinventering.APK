@@ -1,0 +1,102 @@
+PROMPT START
+
+Apply the following modifications to the existing Android project.
+Do NOT rebuild the app from scratch — update only the affected files (ViewModels, repositories, Compose UI, Room queries, and PDF generation).
+
+1. Fix statistics: dead trees must NOT reduce any other values
+Currently, “Döda” trees incorrectly act as a negative value in some calculations, reducing:
+
+Levande
+
+Totalt/ha
+
+St/ha per art
+
+This must be corrected.
+
+Implement the following rules globally:
+Dead trees must never subtract from Levande.
+
+Dead trees must never subtract from St/ha.
+
+Dead trees must never reduce totals, means, standard deviations, or confidence intervals.
+
+Dead trees must be a fully independent statistic.
+
+Correct formulas:
+Levande per plot = Levande
+
+Skadade per plot = Skadade
+
+Döda per plot = Döda
+
+Total plants per plot = Levande + Skadade
+
+Plants per hectare = (Levande + Skadade) / plot_area_ha
+
+Skadade/ha = Skadade / plot_area_ha
+
+Döda/ha = Döda / plot_area_ha (independent)
+
+St/ha per species = (Levande + Skadade) / plot_area_ha
+
+Dead trees must NOT be included in St/ha
+
+Mean, SD, CI must use only (Levande + Skadade) values.
+
+Update all statistics screens, repositories, and PDF export to follow these rules.
+
+2. Fix long text wrapping in PDF export
+Long text in the PDF (object notes, plot notes, species lists, etc.) currently overflows horizontally.
+
+Required change:
+Enable automatic line wrapping for all text fields in the PDF.
+
+Use StaticLayout, Paint.breakText, or Compose PDF text wrapping depending on implementation.
+
+Ensure no text is cut off or overlaps.
+
+Maintain the same font size and layout.
+
+3. Fix delete buttons (hyggen + provytor)
+The delete buttons for:
+
+Hyggen (objects)
+
+Provytor (plots)
+
+are currently not working.
+
+Required fix:
+Ensure the delete icons call the correct ViewModel function.
+
+Ensure the ViewModel calls the correct Repository delete function.
+
+Ensure the Repository calls the correct DAO delete function.
+
+Ensure the UI list updates immediately after deletion.
+
+Add a confirmation dialog if missing.
+
+4. Double the width of + and – buttons
+The increment/decrement buttons for:
+
+Levande
+
+Skadade
+
+Döda
+
+must be twice as wide as they are now.
+
+Requirements:
+Double width but keep height unchanged.
+
+Maintain spacing so buttons do not overlap.
+
+Apply consistent sizing across all three counters.
+
+5. Keep all other functionality unchanged
+Do not modify navigation, database schema, or any other UI elements.
+
+PROMPT END

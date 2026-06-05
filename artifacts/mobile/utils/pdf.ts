@@ -33,7 +33,7 @@ export async function exportInventoryPDF(
       const dead = entries.reduce((s, e) => s + e.dead, 0);
       const areaM2 = plotAreaM2(p.radiusM);
       const areaHa = areaM2 / 10000;
-      const perHa = areaHa > 0 ? Math.round(live / areaHa) : 0;
+      const perHa = areaHa > 0 ? Math.round((live + damaged) / areaHa) : 0;
       return `<tr>
         <td>${p.number}</td>
         <td>${fmt(p.radiusM, 2)}</td>
@@ -75,10 +75,11 @@ export async function exportInventoryPDF(
   .stat { display: flex; flex-direction: column; }
   .stat-label { font-size: 10px; color: #6B8F71; text-transform: uppercase; }
   .stat-value { font-size: 18px; font-weight: bold; color: #2D6A4F; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  th { background: #2D6A4F; color: #fff; padding: 6px 8px; text-align: left; font-size: 11px; }
-  td { padding: 5px 8px; border-bottom: 1px solid #D4E6D5; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
+  th { background: #2D6A4F; color: #fff; padding: 6px 8px; text-align: left; font-size: 11px; word-wrap: break-word; overflow-wrap: break-word; }
+  td { padding: 5px 8px; border-bottom: 1px solid #D4E6D5; font-size: 11px; word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; }
   tr:nth-child(even) td { background: #F4F7F4; }
+  p, .meta, .object-note { word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; }
 </style>
 </head>
 <body>
